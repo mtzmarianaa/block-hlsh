@@ -1,0 +1,62 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "block-hlsh"
+version = "0.0.1"
+dynamic = ["version"]
+description = ''
+readme = "README.md"
+requires-python = ">=3.8"
+license = "MIT"
+keywords = []
+authors = [
+  { name = "Mariana Mtz A", email = "mariana.martinezaguilar@epfl.ch" },
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Programming Language :: Python",
+  "Programming Language :: Python :: 3.8",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: Implementation :: CPython",
+  "Programming Language :: Python :: Implementation :: PyPy",
+]
+dependencies = []
+
+[project.urls]
+Documentation = "https://github.com/Mariana Mtz A/block-hlsh#readme"
+Issues = "https://github.com/Mariana Mtz A/block-hlsh/issues"
+Source = "https://github.com/Mariana Mtz A/block-hlsh"
+
+[tool.hatch.version]
+path = "src/block_hlsh/__about__.py"
+
+[tool.hatch.envs.types]
+extra-dependencies = [
+  "mypy>=1.0.0",
+]
+[tool.hatch.envs.types.scripts]
+check = "mypy --install-types --non-interactive {args:src/block_hlsh tests}"
+
+[tool.coverage.run]
+source_pkgs = ["block_hlsh", "tests"]
+branch = true
+parallel = true
+omit = [
+  "src/block_hlsh/__about__.py",
+]
+
+[tool.coverage.paths]
+block_hlsh = ["src/block_hlsh", "*/block-hlsh/src/block_hlsh"]
+tests = ["tests", "*/block-hlsh/tests"]
+
+[tool.coverage.report]
+exclude_lines = [
+  "no cov",
+  "if __name__ == .__main__.:",
+  "if TYPE_CHECKING:",
+]
