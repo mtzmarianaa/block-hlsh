@@ -1,10 +1,10 @@
 # Creates the necessary test matrices
 
 import numpy as np
-from numpy.linalg import svd, norm, qr
+from numpy.linalg import svd, qr, norm
 import scipy
 from scripts.gen_mnist import createMNISTMatrix
-from math import sqrt, cos, sin, pi
+from math import sqrt
 import mat73
 import imageio
 
@@ -21,7 +21,7 @@ def createTestMatrices(m,n, tests = "all"):
     '''
     if type(tests) == str:
         tests = [1,  2,  3,  4,  5,  6,  7,  8,  9, 10,
-                 11, 12, 13,
+                 11, 12, 13, 14, 15, 16, 17,
                  31, 32, 33, 34, 35, 36, 37, 38, 39]
     listMat = []
     listDes = []
@@ -106,8 +106,10 @@ def create_V7(m,n):
     weights = np.exp(np.arange(1,2*space, 2))
     weights = np.sqrt(weights/np.sum(weights))
     A = createMNISTMatrix(n, 'mnist')
-    A, _, _ = svd(A, full_matrices=False)
     V7 = np.zeros((m,n))
+    for i in range(space):
+        V7[i*n:(i+1)*n, :] = weights[i]*A
+    V7, _, _ = svd(V7, full_matrices=False)
     return V7, "Scaled blocks of MNIST data set"
 
 def create_V8(m,n, seed = 1998):
@@ -167,10 +169,11 @@ def create_V11(m,n):
         V11_block[:, i] = scipy.special.eval_legendre(i, x)
     V11_block, _, _ = svd(V11_block)
     V11_2block = np.zeros((2*n, n))
-    V11_2block[0:n_h, :] = 1/sqrt(int(m/2*n))*V11_block[0:n_h, :]
-    V11_2block[n:3*n_h, :] = 1/sqrt(int(m/2*n))*V11_block[n_h:, :]
+    V11_2block[0:n_h, :] = V11_block[0:n_h, :]
+    V11_2block[n:3*n_h, :] = V11_block[n_h:, :]
     for i in range(int(m/(2*n))):
         V11[i*2*n:(i+1)*2*n, :] = V11_2block
+    V11 = 1/(norm(V11[:, 0]))*V11
     return V11, "Legendre evaluation by blocks"
 
 def create_V12(m,n):
@@ -202,7 +205,41 @@ def create_V13(m,n):
         V13[(i+1)*2*n:(i+2)*2*n, :] = 1/sqrt(2)*B
     V13 = 1/sqrt(sh/2)*V13
     return V13, "Blocks of periodic orthogonal, periodic zero leverage scores"
-    
+
+def create_V14(m,n, rep = 2):
+    '''
+    Test matrix 14: blocks of repeated 3 rows of the identity matrix.
+    Every n-1 rows there are two rows from the nxn identity matrix.
+    '''    
+    V14 = np.zeros((m,n))
+    step = m//n
+    for i in range(n):
+        V14[i*step:(i*step + rep), i] = 1/sqrt(rep)
+    return V14, "Repeated " + str(rep) + " rows identity scattered in m//n blocks"
+
+def create_V15(m,n):
+    '''
+    Test matrix 15: blocks of repeated 4 rows of the identity matrix.
+    Every n-1 rows there are four rows from the nxn identity matrix.
+    '''
+    V15, txt = create_V14(m,n, rep = 4)
+    return V15, txt
+
+def create_V16(m,n):
+    '''
+    Test matrix 16: blocks of repeated 10 rows of the identity matrix.
+    Every n-1 rows there are ten rows from the nxn identity matrix.
+    '''
+    V16, txt = create_V14(m,n, rep = 10)
+    return V16, txt
+
+def create_V17(m,n):
+    '''
+    Test matrix 17: blocks of repeated 16 rows of the identity matrix.
+    Every n-1 rows there are 16 rows from the nxn identity matrix.
+    '''
+    V17, txt = create_V14(m,n, rep = 16)
+    return V17, txt
 
 def create_V31(m,n):
     '''
@@ -255,7 +292,7 @@ def create_V34(m,n):
 
 def create_V35(m,n):
     '''
-    Test matrix 35: picture
+    Test matrix 35: picture. Problem when m,n = 16384, 512
     '''
     img = imageio.imread('./data/testMatrices/imageCDMX.jpg')
     Af = np.array(img)
@@ -314,4 +351,13 @@ def create_V39(m,n):
         A39[i*n:(i+1)*n, :] = A[i*n:(i+1)*n, i*n:(i+1)*n]
     V39, _ = qr(A39, mode = 'reduced')
     return V39, "DNVS/m_t1"
+
+def create_V40(m,n):
+    '''
+    Test matrix 40: left singular vectors from MNIST data set
+    '''
+    m = n # Because we need a square matrix
+    A = createMNISTMatrix(m)
+    V40, _, _  = svd(A)
+    return V40
 

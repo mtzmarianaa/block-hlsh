@@ -24,7 +24,7 @@ from mpi4py import MPI
 import matplotlib.pyplot as plt
 import cmasher as cmr
 from src.block_hlsh.sampling import s_hashing
-import pickle
+import json
 
 '''
 TESTING ON MATRICES WITH DIFFERENT LEVERAGE SCORE STRUCTURE, 1-10 SYNTHETIC EXAMPLES, 10-20 REAL LIFE
@@ -54,18 +54,21 @@ U36: suitsparse matrix 3-D spectral-element elastic wave modelling in freq. doma
 comm = MPI.COMM_WORLD
 rank = comm.Get_rank()
 size = comm.Get_size()
-m, n = (2**11)*4, (2**8)*4
+m, n = (2**12)*4, (2**7)*4
 r = int(m/size)
-l = n
+l = n*4
 tNorm = 2
+s = 25
 saveLevGapInfo = True # If to save the leverage/row norms gap information or not
 saveOrt = True   # If save a imshow of the orthogonal matrices tested or not
 saveHhat = False # If we should save Hhat or not
 saveSing = True # If save the singular values of \hat{H}V
+saveGauss = True # If true, save the singular values and leverage scores of GV, G is Gaussian
+saveGaussDiag = True # If true, save the singular values and lev scores of diag(g)*\hat{H}V, g Gaussian vector
 pathPlots = "/Users/mmartine/Library/Mobile Documents/com~apple~CloudDocs/Documents/Documents - Mariana’s MacBook Pro/EPFL/Block HRHT/Figures/ExperimentsLeverageScores/TestMatricesStructure/"
 tests = [1,  2,  3,  4,  5,  6,  7,  8,  9, 10,
-        11, 12, 13,
-        31, 32, 33, 34, 35, 36, 37, 38, 39] # matrices to test from createTestMatrices.py
+        11, 12, 13, 14, 15, 16, 17,
+        31, 32, 33, 34, 36, 37, 38, 39] # matrices to test from createTestMatrices.py
 
 if rank == 0:
     # Create the test matrices and their labels
@@ -82,7 +85,7 @@ if rank == 0 and saveHhat:
     _, S_hhat, _ = svd(H_hat, full_matrices = False)
     np.savetxt('./data/S_hhat_' + str(size) + '.csv', S_hhat, delimiter= ",")
 
-def levAnalysis(V, saveSing = False):
+def levAnalysis(V, mat, saveSing = False):
     '''
     Leverage scores and row norms analysis. Returns
     a list with: 
@@ -92,14 +95,16 @@ def levAnalysis(V, saveSing = False):
          - gap in the ROW NORMS of the preconditioned matrix
     If saveSing is set to true also save the singular values of the preconditioned matrix and
     the singular values of the hashed preconditioned matrix.
+    Mat can be either the block randomized Hadamard transform, a Gaussian matrix
+    or diagonal Gaussian times block randomized Hadamard.
     '''
     lev_V = lev_scoresi(V)
     levGap_V = np.max(lev_V) - np.min(lev_V)
-    U = H_hat@V
+    U = mat@V
     orthLoss_U = norm(U.T@U - I, tNorm)/norm(I, tNorm)
     if saveSing:
         UU, SU, _ = svd(U, full_matrices=False)
-        S = s_hashing(l, r, s = 10)
+        S = s_hashing(l, r, s = s)
         _, hashSU, _ = svd(S@U, full_matrices = False)
     else:
         UU, _, _ = svd(U, full_matrices=False)
@@ -113,10 +118,22 @@ def levAnalysis(V, saveSing = False):
     else:
         return data_U, [], []
 
-
-comm.Barrier()
-
-if rank == 0 and saveLevGapInfo:
+def testMatrices(listMat, type):
+    '''
+    Function to compute the necessary outputs given the type of matrix we want. Type can be
+    randHadamard, Gauss, dGaussHat
+    '''
+    if type == 'randHadamard' or type == 'rHad':
+        mat = H_hat
+        sF = ''
+    elif type == 'Gauss' or type == 'g':
+        np.random.seed(166297)
+        mat = 1/sqrt(r)*np.random.normal(size=(r,m))
+        sF = "Gauss"
+    elif type == 'dGaussHat' or type == 'dG':
+        np.random.seed(166297)
+        mat = np.diag(np.random.normal(size = r))@H_hat
+        sF = 'dGaussHat'
     # Use the levAnalysis function to get the desired information
     data = dict()
     data["m"] = m
@@ -124,31 +141,52 @@ if rank == 0 and saveLevGapInfo:
     data["p"] = size
     data["l"] = l
     data["tests"] = tests
+    data["test desc"] = listDes
     dataSU = dict()
     dataSU["m"] = m
     dataSU["n"] = n
     dataSU["p"] = size
     dataSU["l"] = l
     dataSU["tests"] = tests
+    dataSU["test desc"] = listDes
     datahashSU = dict()
     datahashSU["m"] = m
     datahashSU["n"] = n
     datahashSU["p"] = size
     datahashSU["l"] = l
     datahashSU["tests"] = tests
+    datahashSU["test desc"] = listDes
     for i in range(len(listMat)):
+        print("Lev analysis for test matrix: ", tests[i])
         V = listMat[i]
-        data_Ui, SU, hashSU = levAnalysis(V, saveSing = saveSing)
-        data["V" + str(tests[i])] += [data_Ui]
-        dataSU["V" + str(tests[i])] += [SU]
-        datahashSU["V" + str(tests[i])] += [hashSU]
+        data_Ui, SU, hashSU = levAnalysis(V, mat, saveSing = saveSing)
+        data["V" + str(tests[i])] = data_Ui
+        dataSU["V" + str(tests[i])] = SU
+        datahashSU["V" + str(tests[i])] = hashSU
     # Save the information regarding the leverage scores
-    np.savetxt('./data/levGap' + str(size) + '.csv', data, delimiter= ",")
+    with open('./data/levGap' + sF + str(size) + '.json', 'w') as f:
+        json.dump(data, f, indent = 4)
+    f.close()
     # If asked, save the data regarding the singular values
     if saveSing:
-        np.savetxt('./data/dataSU_' + str(size) + '.csv', np.array(dataSU), delimiter= ",")
-        np.savetxt('./data/datahashSU_' + str(size) + '.csv', np.array(datahashSU), delimiter= ",")
+        with open('./data/dataSU' + sF + '_' + str(size) + '.json', 'w') as f:
+            json.dump(dataSU, f, indent = 4)
+        f.close()
+        with open('./data/datahashSU' + sF + '_' + str(size) + '.json', 'w') as f:
+            json.dump(datahashSU, f, indent = 4)
+        f.close()
 
+comm.Barrier()
+
+if rank == 0 and saveLevGapInfo:
+    testMatrices(listMat, 'randHadamard')
+
+if rank == 0 and saveGauss:
+    # Use the levAnalysis function to get the desired information
+    testMatrices(listMat, 'Gauss')
+
+if rank == 0 and saveGaussDiag:
+    testMatrices(listMat, 'dGaussHat')
 
 if rank == 0 and saveOrt:
     cmap = cmr.wildfire  

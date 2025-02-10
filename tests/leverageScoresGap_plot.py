@@ -1,7 +1,7 @@
 import numpy as np
-import pandas as pd
 import matplotlib.pyplot as plt
 from math import sqrt
+import json
 
 
 ps = [1, 2, 4, 8]
@@ -14,189 +14,292 @@ plt.rcParams.update({
 
 plotLevGaps = True # If plot information regarding leverage scores gaps
 plotSVDH = False # If plot the singular values of the preconditioner
-plotSPrecond = True # If plot the singular values of \hat{H}V
-n = (2**8)*4
+plotSPrecond = True # If plot the singular values of \hat{H}V and S\hat{H}V
+plotGauss = True # If true plot information regarding GV, G being a Gaussian matrix
 
-data_1 = np.empty((4,nP))
-data_2 = np.empty((4,nP))
-data_3 = np.empty((4,nP))
-data_4 = np.empty((4,nP))
-data_5 = np.empty((4,nP))
-data_6 = np.empty((4,nP))
-data_7 = np.empty((4,nP))
-data_8 = np.empty((4,nP))
-data_9 = np.empty((4,nP))
-data_11 = np.empty((4,nP))
-data_12 = np.empty((4,nP))
-data_13 = np.empty((4,nP))
-data_14 = np.empty((4,nP))
-data_15 = np.empty((4,nP))
-
-if plotSPrecond:
-    dataSU_1 = np.zeros((nP, n))
-    dataSU_2 = np.zeros((nP, n))
-    dataSU_3 = np.zeros((nP, n))
-    dataSU_4 = np.zeros((nP, n))
-    dataSU_5 = np.zeros((nP, n))
-    dataSU_6 = np.zeros((nP, n))
-    dataSU_7 = np.zeros((nP, n))
-    dataSU_8 = np.zeros((nP, n))
-    dataSU_9 = np.zeros((nP, n))
-    dataSU_11 = np.zeros((nP, n))
-    dataSU_12 = np.zeros((nP, n))
-    dataSU_13 = np.zeros((nP, n))
-    dataSU_14 = np.zeros((nP, n))
-    dataSU_15 = np.zeros((nP, n))
-    nSS = []
-    sMin = 0.0
-    sMax = 1.0
-
-
-for i in range(nP):
-    p = ps[i]
-    data = pd.read_csv("./data/levGap" + str(p) + ".csv", delimiter = ",", 
-                       dtype = float, header = None).values
-    data_1[:, i] = data[0, :]
-    data_2[:, i] = data[1, :]
-    data_3[:, i] = data[2, :]
-    data_4[:, i] = data[3, :]
-    data_5[:, i] = data[4, :]
-    data_6[:, i] = data[5, :]
-    data_7[:, i] = data[6, :]
-    data_8[:, i] = data[7, :]
-    data_9[:, i] = data[8, :]
-    data_11[:, i] = data[9, :]
-    data_12[:, i] = data[10, :]
-    data_13[:, i] = data[11, :]
-    data_14[:, i] = data[12, :]
-    data_15[:, i] = data[13, :]
-    if plotSPrecond:
-        dataSU = pd.read_csv("./data/dataSU_" + str(p) + ".csv", delimiter = ",", 
-                       dtype = float, header = None).values
-        nSU = dataSU.shape[1]
-        nSS += [nSU]
-        dataSU_1[i, 0:nSU] = dataSU[0, :]
-        dataSU_2[i, 0:nSU] = dataSU[1, :]
-        dataSU_3[i, 0:nSU] = dataSU[2, :]
-        dataSU_4[i, 0:nSU] = dataSU[3, :]
-        dataSU_5[i, 0:nSU] = dataSU[4, :]
-        dataSU_6[i, 0:nSU] = dataSU[5, :]
-        dataSU_7[i, 0:nSU] = dataSU[6, :]
-        dataSU_8[i, 0:nSU] = dataSU[7, :]
-        dataSU_9[i, 0:nSU] = dataSU[8, :]
-        dataSU_11[i, 0:nSU] = dataSU[9, :]
-        dataSU_12[i, 0:nSU] = dataSU[10, :]
-        dataSU_13[i, 0:nSU] = dataSU[11, :]
-        dataSU_14[i, 0:nSU] = dataSU[12, :]
-        dataSU_15[i, 0:nSU] = dataSU[13, :]
-        sMin = min( np.min(dataSU), sMin )
-        sMax = max( np.max(dataSU), sMax )
-        
-
-max_lossOrth = np.max( [data_1[0, :], data_2[0, :], data_3[0, :],
-                        data_4[0, :], data_5[0, :], data_6[0, :],
-                         data_7[0, :], data_8[0, :], data_9[0, :],
-                          data_11[0, :], data_12[0, :], data_13[0, :], data_14[0, :],
-                           data_15[0, :] ] )
-
-
-def plotLevGapsInfo(ps, data, i, title):
+def plotLevGapsInfo(ps, data, i, title, max_lossOrth, Gauss = False):
     '''
     Plots the leverage score gaps and loss of orthogonality of \hat{H}V
     '''
     # Gaps
     plt.figure()
-    plt.plot( ps, data[1, :], label = "lev gap $V_"+ str(i) + "$", marker = "*", c = "#00ffe8")
-    plt.plot( ps, data[2, :], label = "lev gap $\hat{H}V_"+ str(i) + "$", marker = "*", c = "#009eff")
-    plt.plot( ps, data[3, :], label = "row norms gap $\hat{H}V_"+ str(i) + "$", marker = "*", c = "#900032")
+    plt.plot( ps, data[1, :], label = "lev gap $V_{"+ str(i) + "}$", marker = "*", c = "#00ffe8")
+    if Gauss == 'Gauss':
+        plt.plot( ps, data[2, :], label = "lev gap $GV_{"+ str(i) + "}$", marker = "*", c = "#009eff")
+        plt.plot( ps, data[3, :], label = "row norms gap $GV_{"+ str(i) + "}$", marker = "*", c = "#900032")
+    elif Gauss == 'dGaussHat' or Gauss == 'dG':
+        plt.plot( ps, data[2, :], label = "lev gap $\hat{G}\hat{H}V_{"+ str(i) + "}$", marker = "*", c = "#009eff")
+        plt.plot( ps, data[3, :], label = "row norms gap $\hat{G}\hat{H}V_{"+ str(i) + "}$", marker = "*", c = "#900032")
+    else:
+        plt.plot( ps, data[2, :], label = "lev gap $\hat{H}V_{"+ str(i) + "}$", marker = "*", c = "#009eff")
+        plt.plot( ps, data[3, :], label = "row norms gap $\hat{H}V_{"+ str(i) + "}$", marker = "*", c = "#900032")
     plt.ylim([0,1.05])
     plt.xlabel("p")
     plt.ylabel("Gap")
-    plt.title("Gaps for " + title)
     plt.legend()
-    plt.savefig(pathPlots + "gaps_V" + str(i) + ".png")
+    if Gauss == 'Gauss':
+        plt.savefig(pathPlots + "gaps_VGauss" + str(i) + ".png")
+        plt.title("Gaps for Gaussian," + title)
+    elif Gauss == 'dGaussHat' or Gauss == 'dG':
+        plt.savefig(pathPlots + "gaps_VdGaussHat" + str(i) + ".png")
+        plt.title("Gaps for \hat{G}\hat{H}V," + title)
+    else:
+        plt.savefig(pathPlots + "gaps_V" + str(i) + ".png")
+        plt.title("Gaps for " + title)
     # Loss in orthogonality
     plt.figure()
     plt.plot( ps, data[0, :], marker = "*", c = "#900032")
     plt.ylim([0, max_lossOrth + 0.05])
     plt.xlabel("p")
     plt.ylabel("Loss in orthogonality")
-    plt.title("Loss in orthogonality $\hat{H}V_" + str(i) + "$")
-    plt.savefig(pathPlots + "orthLoss_V" + str(i) + ".png")
+    if Gauss == 'Gauss' or Gauss = 'g':
+        plt.title("Loss in orthogonality $GV_{" + str(i) + "}$")
+        plt.savefig(pathPlots + "orthLoss_VGauss" + str(i) + ".png")
+    elif Gauss == 'dGaussHat' or Gauss == 'dG':
+        plt.title("Loss in orthogonality $\hat{G}\hat{H}V_{" + str(i) + "}$")
+        plt.savefig(pathPlots + "orthLoss_VdGaussHat" + str(i) + ".png")
+    else:
+        plt.title("Loss in orthogonality $\hat{H}V_{" + str(i) + "}$")
+        plt.savefig(pathPlots + "orthLoss_V" + str(i) + ".png")
 
-def plotSInfo(ps, nSS, dataSU, i, title):
+def plotSInfo(ps, dataSU, datahashSU, i, title, max_singV, n, Gauss = False):
     '''
-    Plot the singular values of the preconditioned matrix
-    for each different amounts of processors
+    Plot the singular values of the preconditioned matrix and the hashed preconditioned matrix
+    for each different amounts of processors.
     '''
+    # Just preconditioned matrix
     plt.figure()
     nP = len(ps)
     for k in range(nP):
         p = ps[k]
-        nS = nSS[k]
-        plt.plot(np.arange(nS), dataSU[k, 0:nS], label = p, c = c_ps[k])
+        SU_p = dataSU[k]
+        plt.plot(np.arange(len(SU_p)), SU_p, label = p, c = c_ps[k])
+    plt.hlines(y = 1.0, color = "#666666", linestyle='--', label = "$\sigma_{i} = 0$", xmax=n, xmin = 0)
     plt.title("$\sigma_{i}$ for" + title)
     plt.xlabel("i")
-    plt.ylabel("$\sigma_{i}(\hat{H}V_ "+ str(i) + ")$")
     plt.legend()
-    plt.xlim(0, nSS[-1])
-    plt.ylim(sMin - 0.05, sMax + 0.05)
-    plt.savefig(pathPlots + "SPrecond_V" + str(i) + ".png")
-
-infoPlot = [[data_1, 1, "rows of identity matrix scattered evenly"],
-            [data_2, 2, "U factor from the svd of a Gaussian matrix"], 
-            [data_3, 3, "first columns of a DCT"],
-            [data_4, 4, "rows of the DCT scattered evenly"],
-            [data_5, 5, "first columns from MNIST data set"],
-            [data_6, 6, "rows of nxn identity scattered at random"],
-            [data_7, 7, "blocks of MNIST data set"],
-            [data_8, 8, "blocks of MNIST scattered at random"],
-            [data_9, 9, "Vandermonde using Legendre nodes"],
-            [data_11, 11, "k49_norm_10NN"],
-            [data_12, 12, "Goodwin_071"],
-            [data_13, 13, "windtunnel_evap3d"],
-            [data_14, 14, "Vico-Greengard"],
-            [data_15, 15, "CDMX picture"] ]
-
-if plotSPrecond:
-    infoSPrecond = [[dataSU_1, 1, "rows of identity matrix scattered evenly"],
-                    [dataSU_2, 2, "U factor from the svd of a Gaussian matrix"], 
-                    [dataSU_3, 3, "first columns of a DCT"],
-                    [dataSU_4, 4, "rows of the DCT scattered evenly"],
-                    [dataSU_5, 5, "first columns from MNIST data set"],
-                    [dataSU_6, 6, "rows of nxn identity scattered at random"],
-                    [dataSU_7, 7, "blocks of MNIST data set"],
-                    [dataSU_8, 8, "blocks of MNIST scattered at random"],
-                    [dataSU_9, 9, "Vandermonde using Legendre nodes"],
-                    [dataSU_11, 11, "k49_norm_10NN"],
-                    [dataSU_12, 12, "Goodwin_071"],
-                    [dataSU_13, 13, "windtunnel_evap3d"],
-                    [dataSU_14, 14, "Vico-Greengard"] ]
-
-#### Plot
-if plotLevGaps:
-    for d in infoPlot:
-        plotLevGapsInfo(ps, *d)
-
-# If plotSVDH is true then we plot the singular values of the preconditioner
-if plotSVDH:
+    plt.xlim(0, n )
+    plt.ylim(0, max_singV + 0.05)
+    if Gauss == 'Gauss' or Gauss == 'g':
+        plt.ylabel("$\sigma_{i}(GV_{"+ str(i) + "})$")
+        plt.savefig(pathPlots + "SPrecond_VGauss" + str(i) + ".png")
+    elif Gauss == 'dGaussHat' or Gauss == 'dG':
+        plt.ylabel("$\sigma_{i}(\hat{G}\hat{G}V_{"+ str(i) + "})$")
+        plt.savefig(pathPlots + "SPrecond_VdGaussHat" + str(i) + ".png")
+    else:
+        plt.ylabel("$\sigma_{i}(\hat{H}V_{"+ str(i) + "})$")
+        plt.savefig(pathPlots + "SPrecond_V" + str(i) + ".png")
+    # Hashed and preconditioned matrix
     plt.figure()
-    for i in range(1, len(ps)):
-        p = ps[i]
-        print("p = " + str(p))
-        S_hhat = pd.read_csv("./data/S_hhat_" + str(p) + ".csv", delimiter = ",", 
-                        dtype = float, header = None).values
-        plt.plot( np.arange(len(S_hhat)), 1/sqrt(p)*S_hhat, color = c_ps[i], label = str(p) )
-    plt.title("Singular values of $1/\sqrt{p} \hat{H}$")
+    nP = len(ps)
+    for k in range(nP):
+        p = ps[k]
+        hashSU_p = datahashSU[k]
+        plt.plot(np.arange(len(hashSU_p)), hashSU_p, label = p, c = c_ps[k])
+    plt.hlines(y = 1.0, color = "#666666", linestyle='--', label = "$\sigma_{i} = 0$", xmax=n, xmin = 0)
+    plt.title("$\sigma_{i}$ for" + title)
     plt.xlabel("i")
-    plt.ylabel("$\sigma_{i}(\hat{H})$")
     plt.legend()
-    plt.savefig(pathPlots + "S_hhat_norm.png")
+    plt.xlim(0, n )
+    plt.ylim(0, max_singV + 0.05)
+    if Gauss == 'Gauss' or Gauss == 'g':
+        plt.ylabel("$\sigma_{i}(GV_{"+ str(i) + "})$")
+        plt.savefig(pathPlots + "hashSPrecond_VGauss" + str(i) + ".png")
+    elif Gauss == 'dGaussHat' or Gauss == 'dG':
+        plt.ylabel("$\sigma_{i}(\hat{G}\hat{H}V_{"+ str(i) + "})$")
+        plt.savefig(pathPlots + "hashSPrecond_VdGaussHat" + str(i) + ".png")
+    else:
+        plt.ylabel("$\sigma_{i}(\hat{H}V_{"+ str(i) + "})$")
+        plt.savefig(pathPlots + "hashSPrecond_V" + str(i) + ".png")
+    plt.close("all")
 
-# If plotSPrecond is true then we plot the singular values of the preconditioned matrix
+##########################################
+#################
+### Set up things
+# Set up the dictionary dataLevGaps with info for leverage gaps
+if plotLevGaps:
+    # Load the data we have
+    with open('./data/levGap' + str(ps[0]) + '.json', 'r') as f:
+        data = json.load(f)
+    tests = data["tests"] # Names of matrices we tested on
+    listDes = data["test desc"] # Description of what those matrices are
+    m = data["m"]
+    n = data["n"]
+    dataLevGaps = {}
+    max_lossOrth = 0.0
+    max_lossOrthGauss = 0.0
+    # Set up, declare the dictionary we're going to use
+    for i in range(nP):
+        p = ps[i]
+        p_st = "p" + str(p)
+        # Subdictionary for each number of processors
+        dataLevGaps[p_st] = {}
+        ## Sub sub dictionary for each test matrix
+        for k in range(len(tests)):
+            dataLevGaps[p_st]["V"+str(tests[k])] = {}
+    # Fill in that dictionary
+    for i in range(nP):
+        p = ps[i]
+        p_st = "p"+str(p)
+        with open('./data/levGap' + str(p) + '.json', 'r') as f:
+            data = json.load(f)
+        for k in range(len(tests)):
+            dataLevGaps[p_st]["V"+str(tests[k])]["Orth loss"] = data["V"+str(tests[k])][0]
+            dataLevGaps[p_st]["V"+str(tests[k])]["levGap_V"] = data["V"+str(tests[k])][1]
+            dataLevGaps[p_st]["V"+str(tests[k])]["levGap_U"] = data["V"+str(tests[k])][2]
+            dataLevGaps[p_st]["V"+str(tests[k])]["normsGap"] = data["V"+str(tests[k])][3]
+        # Calculate the maximum loss in orthogonality to make plots comparable
+        max_lossOrth_here = np.max( np.array([dataLevGaps[p_st][subsubdict]["Orth loss"] for subsubdict in dataLevGaps[p_st] ] ) )
+        max_lossOrth = max(max_lossOrth, max_lossOrth_here )
+
+# Set up the dictionaries dataSU and datahashSU for the singular values
 if plotSPrecond:
-    for d in infoSPrecond:
-        plotSInfo(ps, nSS, *d)
+    # Declare the dictionaries to use
+    with open('./data/dataSU_' + str(ps[0]) + '.json', 'r') as f:
+        data = json.load(f)
+    tests = data["tests"] # Names of matrices we tested on
+    listDes = data["test desc"] # Description of what those matrices are
+    m = data["m"]
+    n = data["n"]
+    dataSU = {}
+    datahashSU = {}
+    max_singV = 1.0
+    max_singVGauss = 1.0
+    for i in range(nP):
+        p = ps[i]
+        p_st = "p" + str(p)
+        # Subdictionary for each number of processors
+        dataSU[p_st] = {}
+        datahashSU[p_st] = {}
+        ## Sub sub dictionary for each test matrix
+        for k in range(len(tests)):
+            dataSU[p_st]["V"+str(tests[k])] = {}
+            datahashSU[p_st]["V"+str(tests[k])] = {}
+    # Fill in those dictionaries
+    for i in range(nP):
+        p = ps[i]
+        p_st = "p" + str(p)
+        with open('./data/dataSU_' + str(p) + '.json', 'r') as f:
+            fileSU = json.load(f)
+        with open('./data/datahashSU_' + str(p) + '.json', 'r') as f:
+            filehashSU = json.load(f)
+        for k in range(len(tests)):
+            dataSU[p_st]["V"+str(tests[k])] = fileSU["V"+str(tests[k])]
+            datahashSU[p_st]["V"+str(tests[k])] = filehashSU["V"+str(tests[k])]
+        # To make plots comparable calculate the maximum singular value
+        max_singV_here = np.max( np.array( [ [dataSU[p_st][subsubdict] for subsubdict in dataSU[p_st] ], 
+                                             [datahashSU[p_st][subsubdict] for subsubdict in datahashSU[p_st] ]] ) )
+        max_singV = max(max_singV, max_singV_here )
+
+
+### Set up things GAUSSIAN
+# Set up the dictionary dataLevGaps with info for leverage gaps
+if plotLevGaps and plotGauss:
+    # Load the data we have
+    with open('./data/levGapGauss' + str(ps[0]) + '.json', 'r') as f:
+        data = json.load(f)
+    tests = data["tests"] # Names of matrices we tested on
+    listDes = data["test desc"] # Description of what those matrices are
+    m = data["m"]
+    n = data["n"]
+    dataLevGapsGauss = {}
+    max_lossOrthGauss = 0.0
+    # Set up, declare the dictionary we're going to use
+    for i in range(nP):
+        p = ps[i]
+        p_st = "p" + str(p)
+        # Subdictionary for each number of processors
+        dataLevGapsGauss[p_st] = {}
+        ## Sub sub dictionary for each test matrix
+        for k in range(len(tests)):
+            dataLevGapsGauss[p_st]["V"+str(tests[k])] = {}
+    # Fill in that dictionary
+    for i in range(nP):
+        p = ps[i]
+        p_st = "p"+str(p)
+        with open('./data/levGapGauss' + str(p) + '.json', 'r') as f:
+            data = json.load(f)
+        for k in range(len(tests)):
+            dataLevGapsGauss[p_st]["V"+str(tests[k])]["Orth loss"] = data["V"+str(tests[k])][0]
+            dataLevGapsGauss[p_st]["V"+str(tests[k])]["levGap_V"] = data["V"+str(tests[k])][1]
+            dataLevGapsGauss[p_st]["V"+str(tests[k])]["levGap_U"] = data["V"+str(tests[k])][2]
+            dataLevGapsGauss[p_st]["V"+str(tests[k])]["normsGap"] = data["V"+str(tests[k])][3]
+        # Calculate the maximum loss in orthogonality to make plots comparable
+        max_lossOrth_here = np.max( np.array([dataLevGapsGauss[p_st][subsubdict]["Orth loss"] for subsubdict in dataLevGapsGauss[p_st] ] ) )
+        max_lossOrthGauss = max(max_lossOrthGauss, max_lossOrth_here )
+
+# Set up the dictionaries dataSU and datahashSU for the singular values
+if plotSPrecond and plotGauss:
+    # Declare the dictionaries to use
+    with open('./data/dataSUGauss_' + str(ps[0]) + '.json', 'r') as f:
+        data = json.load(f)
+    tests = data["tests"] # Names of matrices we tested on
+    listDes = data["test desc"] # Description of what those matrices are
+    m = data["m"]
+    n = data["n"]
+    dataSUGauss = {}
+    datahashSUGauss = {}
+    max_singVGauss = 1.0
+    for i in range(nP):
+        p = ps[i]
+        p_st = "p" + str(p)
+        # Subdictionary for each number of processors
+        dataSUGauss[p_st] = {}
+        datahashSUGauss[p_st] = {}
+        ## Sub sub dictionary for each test matrix
+        for k in range(len(tests)):
+            dataSUGauss[p_st]["V"+str(tests[k])] = {}
+            datahashSUGauss[p_st]["V"+str(tests[k])] = {}
+    # Fill in those dictionaries
+    for i in range(nP):
+        p = ps[i]
+        p_st = "p" + str(p)
+        with open('./data/dataSUGauss_' + str(p) + '.json', 'r') as f:
+            fileSU = json.load(f)
+        with open('./data/datahashSUGauss_' + str(p) + '.json', 'r') as f:
+            filehashSU = json.load(f)
+        for k in range(len(tests)):
+            dataSUGauss[p_st]["V"+str(tests[k])] = fileSU["V"+str(tests[k])]
+            datahashSUGauss[p_st]["V"+str(tests[k])] = filehashSU["V"+str(tests[k])]
+        # To make plots comparable calculate the maximum singular value
+        max_singV_here = np.max( np.array( [ [dataSUGauss[p_st][subsubdict] for subsubdict in dataSUGauss[p_st] ], 
+                                             [datahashSUGauss[p_st][subsubdict] for subsubdict in datahashSUGauss[p_st] ]] ) )
+        max_singVGauss = max(max_singVGauss, max_singV_here )
+
+##########################################
+# Plot using the set up dictionaries and pre defined functions
+if plotLevGaps:
+    max_lossOrth = max(max_lossOrth, max_lossOrthGauss)
+    for i in range(len(tests)):
+        Vi = "V" + str(tests[i])
+        dataPlot = np.array( [ [dataLevGaps[key][Vi]["Orth loss"] for key in dataLevGaps ],
+                            [dataLevGaps[key][Vi]["levGap_V"] for key in dataLevGaps ],
+                            [dataLevGaps[key][Vi]["levGap_U"] for key in dataLevGaps ],
+                            [dataLevGaps[key][Vi]["normsGap"] for key in dataLevGaps ] ] )
+        plotLevGapsInfo(ps, dataPlot, tests[i], listDes[i], max_lossOrth)
+    if plotGauss:
+        for i in range(len(tests)):
+            Vi = "V" + str(tests[i])
+            dataPlotGauss = np.array( [ [dataLevGapsGauss[key][Vi]["Orth loss"] for key in dataLevGapsGauss ],
+                                [dataLevGapsGauss[key][Vi]["levGap_V"] for key in dataLevGapsGauss ],
+                                [dataLevGapsGauss[key][Vi]["levGap_U"] for key in dataLevGapsGauss ],
+                                [dataLevGapsGauss[key][Vi]["normsGap"] for key in dataLevGapsGauss ] ] )
+            plotLevGapsInfo(ps, dataPlotGauss, tests[i], listDes[i], max_lossOrth, Gauss = True)
+
+if plotSPrecond:
+    max_singV = max(max_singV, max_singVGauss)
+    for i in range(len(tests)):
+        Vi = "V" + str(tests[i])
+        dataSU_plot = [ dataSU[key][Vi] for key in dataSU ]
+        datahashSU_plot = [ datahashSU[key][Vi] for key in datahashSU ]
+        plotSInfo(ps, dataSU_plot, datahashSU_plot, tests[i], listDes[i], max_singV, n)
+    if plotGauss:
+        for i in range(len(tests)):
+            Vi = "V" + str(tests[i])
+            dataSUGauss_plot = [ dataSUGauss[key][Vi] for key in dataSUGauss ]
+            datahashSUGauss_plot = [ datahashSUGauss[key][Vi] for key in datahashSUGauss ]
+            plotSInfo(ps, dataSUGauss_plot, datahashSUGauss_plot, tests[i], listDes[i], max_singV, n, Gauss = True)
+    
     
 
 
