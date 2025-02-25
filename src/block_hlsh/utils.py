@@ -1,7 +1,7 @@
 import numpy as np
-import ray
 from numpy.linalg import norm
 import os
+import sys
 from math import floor
 import matplotlib as mpl
 
@@ -56,3 +56,11 @@ def fwht_mat(A, copy = True):
             # this is done to skip the loop (2-3x faster)
         h *= 2
     return A
+
+# Disable printing
+def blockPrint():
+    sys.stdout = open(os.devnull, 'w')
+
+# Restore printing
+def enablePrint():
+    sys.stdout = sys.__stdout__

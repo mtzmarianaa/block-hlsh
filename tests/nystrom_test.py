@@ -20,27 +20,33 @@ sys.path.append(SCRIPTS_PATH)
 
 import numpy as np
 import time
-from numpy.linalg import norm, cond, svd
-from tests.createTestMatrices import createTestMatrices
+from numpy.linalg import norm, svd
+from tests.createTestMatrices import createTestMatrices, create_A3
 import os
 import json
 from src.block_hlsh.hlsh import *
 from mpi4py import MPI
 from src.block_hlsh.nystrom import *
+from src.block_hlsh.utils import blockPrint
 
 
-
+outName = "Nystrom_YPMSD_7**10_4096"
+verbose = True
 comm = MPI.COMM_WORLD
 rank = comm.Get_rank()
 size = comm.Get_size()
-m, n = (2**11)*4, (2**11)*4
+m, n = (2**10)*4, (2**10)*4
 r = m//size
 l = n//8
-s = 50
+ls = [n//32, n//16, n//8, n//4]
+s = 20
 nExp = 10 # Number experiments to do per random matrix, each time we generate a new random matrix (different seed)
 tests = [2]
 nTests = len(tests)
-tNorm = 'fro'
+tNorm = 2
+
+if not verbose:
+    blockPrint()
 
 listMat, listDes = nTests*[0], nTests*[0]
 I = None
@@ -53,30 +59,69 @@ comm.Barrier()
 #################
 ### Initialize what we're going to save to plot later
 if rank == 0:
-    dataNystrom = {}
-    dataNystrom["Matrix name"] = "YPMSD"
-    _, SA, _ = svd(listMat[0], full_matrices=False)
-    dataNystrom["SA"] = SA
-    dataNystrom[str(size)] = {}
+    dataNystromHere = {}
+    dataNystromHere["ls"] = ls
+    times = np.empty((nExp, ))
+    totalTime = 0
 
 
-for k in range(nExp):
-    A = listMat[0]
-    r = int(m/size)
-    # Asketch = c_hrht(A, m, n, l, comm, s, seedGlobal = 257 + k, seedLocal = 166297 + 2*k)
-    # AsketchRight = c_hrht(A, m, n, l, comm, s, seedGlobal = 257 + k, seedLocal = 166297 + 2*k, side = "right")
-    # H_hat = c_randHadamard(np.eye(m), m, n, comm, seedLocal = 166297 + 2*k)
-    start = time.time()
-    Q, U_t, Sigma = rand_nystrom_svdTesting(A = A, m = m, n = n, l = l, comm = comm, 
-                                            s = s, seedLocal = 166297 + 2*k)
-    end = time.time()
+#####################################
+####### TEST 1: For each l, increase the approximation rank, run this nExp times
+#######         in this case s is fixed
+
+for li in range(len(ls)):
+    l = ls[li]
+    timeThisL = 0
     if rank == 0:
-        U = Q@U_t
-        print("Error rand Nystrom full: ", norm(A - U@Sigma@(U.T), tNorm )/normA )
-        print("Time taken: ", end - start)
-        for i in range(10):
-            Uk = Q@U_t[:, 0:(i+1)*50]
-            Sigma_k = Sigma[0:(i+1)*50, 0:(i+1)*50]
-            print("Error rank " + str((i+1)*20), norm(A - Uk@Sigma_k@(Uk.T), tNorm )/normA  )
-    comm.Barrier()
-    
+        dataNystromHere[str(l)] = {}
+        dataNystromHere[str(l)]["Ranks"] = 50*np.arange(1, l//50+1)
+        ErrorsApproxRanks = np.empty((nExp, l//50))
+        condThisL = np.empty((nExp, l//50))
+    for k in range(nExp):
+        A = listMat[0]
+        r = int(m/size)
+        start = time.time()
+        Q, U_t, Sigma = rand_nystrom_svdTesting(A = A, m = m, n = n, l = l, comm = comm, 
+                                                s = s, seedLocal = 166297 + 2*k)
+        end = time.time()
+        if rank == 0:
+            U = Q@U_t
+            print("Error rand Nystrom full: ", norm(A - U@Sigma@(U.T), tNorm )/normA )
+            print("Time taken: ", end - start)
+            timeThisL += end - start
+            for i in range(l//50):
+                Uk = Q@U_t[:, 0:(i+1)*50]
+                Sigma_k = Sigma[0:(i+1)*50, 0:(i+1)*50]
+                ErrR = norm(A - Uk@Sigma_k@(Uk.T), tNorm )/normA
+                ErrorsApproxRanks[k, i] = ErrR
+                condThisL[k, i] = Sigma_k[0,0]/Sigma_k[-1,-1]
+                print("Error rank " + str((i+1)*50), ErrR  )
+        comm.Barrier()
+    # Save into the directory
+    if rank == 0:
+        dataNystromHere[str(l)]["Average time"] = timeThisL/nExp
+        dataNystromHere[str(l)]["Errors Approx Ranks"] = ErrorsApproxRanks
+        dataNystromHere[str(l)]["Average condition"] = np.mean(condThisL, axis = 0)
+
+
+#####################################
+#####################################
+#####################################
+##### SAVE TO DISC
+
+if rank == 0:
+    # See if we have run this experiment but with different processors
+    filePathOut = "./data/Nystrom/" + outName + ".json"
+    if os.path.isfile(filePathOut):
+        dataNystrom = json.load(filePathOut)
+        if str(size) in dataNystrom:
+            del dataNystrom[str(size)] # Delete the past experiment ran with this amount of procs
+    else:
+        # We have not run this experiment with this many processors
+        dataNystrom = {}
+        dataNystrom["Matrix name"] = "YPMSD"
+        dataNystrom["tNorm"] = tNorm
+    dataNystrom[str(size)] = dataNystromHere #Put
+    with open(filePathOut) as f:
+        json.dump(dataNystrom, f, indent = 4)
+    f.close()

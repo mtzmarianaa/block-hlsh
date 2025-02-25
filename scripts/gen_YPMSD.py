@@ -17,7 +17,7 @@ from pathlib import Path
 
 '''
 
-def read_data(filename, nrows = None, size=None, save=False):
+def read_data(filename, nrows = None, size=90, save=False):
     '''
     Read YPMSD sparse data from filename and transforms this into a dense
     matrix, each line representing an entry of the database (i.e. a "flattened"
@@ -36,8 +36,6 @@ def read_data(filename, nrows = None, size=None, save=False):
     else:
         dataR = pd.read_csv(filename, sep=',', header=None, nrows = nrows)
         n = len(dataR)
-    if size is None:
-        size = dataR.shape[1] - 1
     data = np.zeros((n, size))
     labels = np.zeros((n, 1))
     # Format accordingly
@@ -49,7 +47,7 @@ def read_data(filename, nrows = None, size=None, save=False):
     return data, labels
 
 
-def build_A(filename = None, data = None, c=5**10, save = False):
+def build_A(filename = None, data = None, c=7**10, save = False):
     '''
     Function to build A out of a data base using the RBF exp( -|| x i - x j || /
     c). The function solely based on NumPy broadcasting and is therefore
@@ -76,7 +74,7 @@ def build_A(filename = None, data = None, c=5**10, save = False):
     return A
 
 
-def createYPMSDMatrix(n, c = 5**10):
+def createYPMSDMatrix(n, c = 8**10):
     '''
     Creates the test matrix and labels from the YPMSD data set. Depending on
     what has been saved to disc we build the test matrix.
@@ -88,7 +86,7 @@ def createYPMSDMatrix(n, c = 5**10):
     if type(n)==str:
         n = 2**13
     if type(c)==str:
-        c=5**10
+        c=8**10
     matrixFile = Path("./data/A_YPMSD.csv")
     dataFile = Path("./data/denseDataYPMSD.csv")
     if matrixFile.is_file():

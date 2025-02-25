@@ -5,7 +5,7 @@ import numpy as np
 from numpy.linalg import svd, qr, norm
 import scipy
 from scripts.gen_mnist import createMNISTMatrix
-from scripts.gen_YPMSD import createYPMSDMatrix
+from scripts.gen_YPMSD import createYPMSDMatrix, read_data
 from math import sqrt
 import mat73
 import imageio
@@ -392,11 +392,19 @@ def create_A1(m, n):
     A = createMNISTMatrix(m)
     return A, "MNIST full"
 
-def create_A2(m, n):
+def create_A2(m, n, c = 8**10):
     '''
     Just the YearPredictionMSD data set. This is a square matrix
     '''
     m = min(m,n)
-    A = createYPMSDMatrix(m)
+    A = createYPMSDMatrix(m, c)
     return A, "YPMSD full"
 
+def create_A3(m, n):
+    '''
+    The YearPredictionMSD data set RAW, without the kernel transform
+    '''
+    n = min(n, 90)
+    m = min(m, 2**18)
+    A, _ = read_data("./data/YearPredictionMSD.txt", nrows = m, size = n)
+    return A
