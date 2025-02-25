@@ -20,8 +20,8 @@ sys.path.append(SCRIPTS_PATH)
 
 import numpy as np
 import time
-from numpy.linalg import norm, svd
-from tests.createTestMatrices import createTestMatrices, create_A3
+from numpy.linalg import norm
+from tests.createTestMatrices import createTestMatrices
 import os
 import json
 from src.block_hlsh.hlsh import *
@@ -30,17 +30,17 @@ from src.block_hlsh.nystrom import *
 from src.block_hlsh.utils import blockPrint
 
 
-outName = "Nystrom_YPMSD_7**10_4096"
+outName = "Nystrom_YPMSD_7**10_8192"
 verbose = True
 comm = MPI.COMM_WORLD
 rank = comm.Get_rank()
 size = comm.Get_size()
-m, n = (2**10)*4, (2**10)*4
+m, n = (2**11)*4, (2**11)*4
 r = m//size
 l = n//8
-ls = [n//32, n//16, n//8, n//4]
+ls = [n//64, n//32, n//16, n//8]
 s = 20
-nExp = 10 # Number experiments to do per random matrix, each time we generate a new random matrix (different seed)
+nExp = 5 # Number experiments to do per random matrix, each time we generate a new random matrix (different seed)
 tests = [2]
 nTests = len(tests)
 tNorm = 2
@@ -71,6 +71,7 @@ if rank == 0:
 
 for li in range(len(ls)):
     l = ls[li]
+    print("\nl = ", l)
     timeThisL = 0
     if rank == 0:
         dataNystromHere[str(l)] = {}
@@ -122,6 +123,6 @@ if rank == 0:
         dataNystrom["Matrix name"] = "YPMSD"
         dataNystrom["tNorm"] = tNorm
     dataNystrom[str(size)] = dataNystromHere #Put
-    with open(filePathOut) as f:
+    with open(filePathOut, 'w') as f:
         json.dump(dataNystrom, f, indent = 4)
     f.close()

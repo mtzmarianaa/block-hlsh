@@ -28,16 +28,15 @@ from src.block_hlsh.hlsh import c_hrht
 from src.block_hlsh.utils import blockPrint
 
 
-outName = "Embedding_YPMSD_7**10_4096"
+outName = "Embedding_YPMSD_7**10_8192"
 verbose = True
 comm = MPI.COMM_WORLD
 rank = comm.Get_rank()
 size = comm.Get_size()
 m, n = 2**15, 90
 r = m//size
-l = n//8
 ls = [2**8, 2**9, 2**10]
-ss = [1, 25, 50, 100, 200]
+ss = [1, 25, 50, 100]
 nExp = 10 # Number experiments to do per random matrix, each time we generate a new random matrix (different seed)
 tests = [3]
 nTests = len(tests)
@@ -51,10 +50,7 @@ comm.Barrier()
 ### Initialize what we're going to save to plot later
 if rank == 0:
     dataEmbeddingHere = {}
-    dataEmbeddingHere["ls"] = ls
-    dataEmbeddingHere["ss"] = ss
     times = np.zeros((len(ls), len(ss)))
-    totalTime = 0
 
 
 #####################################
@@ -64,13 +60,10 @@ if rank == 0:
 
 if rank == 0:
     A, labelA = create_A3(m, n)
-    _, SA, _ = svd(A, full_matrices = False)
-    dataEmbeddingHere["SA"] = SA  # The true singular values of A
 
 for li in range(len(ls)):
     l = ls[li]
     if rank == 0:
-        dataEmbeddingHere[str(l)] = {}
         SSketchSave = np.zeros((nExp, len(ss), l))
     for si in range(len(ss)):
         s = ss[si]
@@ -83,6 +76,8 @@ for li in range(len(ls)):
                 times[li, si] += end - start
                 _, SSketch, _ = svd(Asketch, full_matrices = False)
                 SSketchSave[k, si, :] = SSketch
+    if rank == 0:
+        dataEmbeddingHere["Sigma " + str(l)] = SSketchSave
 
 #####################################
 #####################################
@@ -100,6 +95,12 @@ if rank == 0:
         # We have not run this experiment with this many processors
         dataEmbedding = {}
         dataEmbedding["Matrix name"] = "YPMSD"
+        dataEmbedding["ls"] = ls
+        dataEmbedding["ss"] = ss
+        dataEmbedding["nExp"] = nExp
+        _, SA, _ = svd(A, full_matrices = False)
+        dataEmbeddingHere["SA"] = SA  # The true singular values of A
+    dataEmbeddingHere["times"] = times/nExp # Average run times
     dataEmbedding[str(size)] = dataEmbeddingHere #Put
     with open(filePathOut) as f:
         json.dump(dataEmbedding, f, indent = 4)

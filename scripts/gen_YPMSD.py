@@ -40,7 +40,7 @@ def read_data(filename, nrows = None, size=90, save=False):
     labels = np.zeros((n, 1))
     # Format accordingly
     labels = np.array(dataR.iloc[:, 0])
-    data = np.array(dataR.iloc[:, 1:size])
+    data = np.array(dataR.iloc[:, 1:(size+1)])
     if save:
         np.savetxt('./data/denseDataYPMSD.csv', data, delimiter=',', fmt='%10.f')
         np.savetxt('./data/labelsYPMSD.csv', data, delimiter=',', fmt='%10.f')
