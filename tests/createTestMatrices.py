@@ -1,14 +1,16 @@
-# Creates the necessary test matrices
+# Creates the necessary test matrices. The prefix V indicates orthogonal
+# testing matrices, the prefix A indicates non orthogonal testing matrices
 
 import numpy as np
 from numpy.linalg import svd, qr, norm
 import scipy
 from scripts.gen_mnist import createMNISTMatrix
+from scripts.gen_YPMSD import createYPMSDMatrix
 from math import sqrt
 import mat73
 import imageio
 
-def createTestMatrices(m,n, tests = "all"):
+def createTestMatrices(m,n, tests = "all", mode = "orth"):
     '''
     Function to create a set of test matrices with specified dimensions mxn.
     If tests is set to all then all of the test matrices below are created. Otherwise
@@ -18,15 +20,20 @@ def createTestMatrices(m,n, tests = "all"):
          :param m, int: number of rows desired
          :param n, int: number of columns
          :param tests string, list: the matrices that should be created
+         :param mode string: if the test matrices should be orthogonal or not
     '''
     if type(tests) == str:
         tests = [1,  2,  3,  4,  5,  6,  7,  8,  9, 10,
                  11, 12, 13, 14, 15, 16, 17,
                  31, 32, 33, 34, 35, 36, 37, 38, 39]
+    if mode == "orth":
+        pref = "V"
+    else:
+        pref = "A"
     listMat = []
     listDes = []
     for i in range(len(tests)):
-        func_name = "create_V" + str(tests[i])
+        func_name = "create_" + pref + str(tests[i])
         V, dec = globals()[func_name](m,n)
         listMat += [V]
         listDes += [dec]
@@ -235,11 +242,27 @@ def create_V16(m,n):
 
 def create_V17(m,n):
     '''
-    Test matrix 17: blocks of repeated 16 rows of the identity matrix.
+    Test matrix 17: blocks of repeated 12 rows of the identity matrix.
+    Every n-1 rows there are ten rows from the nxn identity matrix.
+    '''
+    V17, txt = create_V14(m,n, rep = 12)
+    return V17, txt
+
+def create_V18(m,n):
+    '''
+    Test matrix 18: blocks of repeated 14 rows of the identity matrix.
+    Every n-1 rows there are ten rows from the nxn identity matrix.
+    '''
+    V18, txt = create_V14(m,n, rep = 14)
+    return V18, txt
+
+def create_V19(m,n):
+    '''
+    Test matrix 19: blocks of repeated 16 rows of the identity matrix.
     Every n-1 rows there are 16 rows from the nxn identity matrix.
     '''
-    V17, txt = create_V14(m,n, rep = 16)
-    return V17, txt
+    V19, txt = create_V14(m,n, rep = 16)
+    return V19, txt
 
 def create_V31(m,n):
     '''
@@ -360,4 +383,20 @@ def create_V40(m,n):
     A = createMNISTMatrix(m)
     V40, _, _  = svd(A)
     return V40
+
+def create_A1(m, n):
+    '''
+    Just the MNIST data set. This is a square matrix
+    '''
+    m = min(m,n)
+    A = createMNISTMatrix(m)
+    return A, "MNIST full"
+
+def create_A2(m, n):
+    '''
+    Just the YearPredictionMSD data set. This is a square matrix
+    '''
+    m = min(m,n)
+    A = createYPMSDMatrix(m)
+    return A, "YPMSD full"
 

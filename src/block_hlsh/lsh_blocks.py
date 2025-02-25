@@ -3,6 +3,7 @@ import scipy
 from numpy.random import seed, random
 from math import sqrt
 from numpy.fft import fft
+from utils import fwht_mat
 
 
 # Different subblocks of the LSH class of preconditioners
@@ -23,10 +24,8 @@ def randHadamard(Ai: np.array, seedLocal: int = 166297):
     r = Ai.shape[0]
     seed(seedLocal)
     D = np.array([1/sqrt(r) if random() < 0.5 else -1/sqrt(r) for _ in range(r)])
-    H = scipy.linalg.hadamard(r)
-    C = H@np.diag(D)@Ai
+    C = fwht_mat( (D*Ai.T).T )
     return C
-
 
 
 def randHadamardDouble(Ai: np.array, seedLocal: int = 166297):
@@ -45,7 +44,7 @@ def randHadamardDouble(Ai: np.array, seedLocal: int = 166297):
     D0 = np.array([1 if random() < 0.5 else -1 for _ in range(r)])
     seed(seedLocal + 243820)
     D1 = np.array([1 if random() < 0.5 else -1 for _ in range(r)])
-    C = D1*np.array(fwht(np.diag(D0)@Ai), dtype=np.float64)
+    C = (D1*(fwht_mat( (D0*Ai.T).T ) ).T).T
     return C
 
 

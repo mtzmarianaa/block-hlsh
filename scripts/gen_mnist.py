@@ -30,8 +30,6 @@ def read_data(filename, nrows = None, size=784, save=False):
 
     '''
     print("Starting to format data")
-    dataR = pd.read_csv(filename, sep=',', header=None)
-    n = len(dataR)
     if nrows is None:
         dataR = pd.read_csv(filename, sep=',', header=None)
         n = len(dataR)

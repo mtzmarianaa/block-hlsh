@@ -6,12 +6,6 @@ from math import floor
 import matplotlib as mpl
 
 # Utils
- 
-def addRemote(A: np.array, B: np.array):
-    '''
-    Adds remotely two matrices A and B
-    '''
-    return A + B
 
 
 def lev_scoresi(Ai: np.array):
@@ -22,21 +16,6 @@ def lev_scoresi(Ai: np.array):
     lev_scoresi = [norm(Ai[i, :])**2 for i in range(mi)]
     return np.array(lev_scoresi)
 
-def lev_scores(A: np.array):
-    '''
-    Parallel way of computing the leverage scores of a matrix A
-    '''
-    p = os.cpu_count()
-    lev_scores_parts = list(range(p))
-    m, _ = A.shape
-    mi = floor(m/p)
-    for i in range(p-1):
-        lev_scores_parts[i] = lev_scoresi.remote( A[i*mi:(i+1)*mi, :] )
-    lev_scores_parts[-1] =  lev_scoresi.remote( A[(p-1)*mi:] )
-    lev_scores = []
-    for i in range(p):
-        lev_scores += ray.get(lev_scores_parts[i] )
-    return lev_scores
 
 def deep_transpose(X: np.array, size: int):
     '''
@@ -62,3 +41,18 @@ def colorFader3(c1: str, c2: str, c3: str, nCol: int): #fade (linear interpolate
     col1 = colorFader(c1, c2, n1)
     col2 = colorFader(c2, c3, nCol - n1 + 1)[1:]
     return col1 + col2
+
+def fwht_mat(A, copy = True): 
+    '''
+    Apply hadamard matrix using the Fast Walsh–Hadamard Transform.
+    '''
+    h = 1
+    m1 = A.shape[0]
+    if copy:
+        A = np.copy(A)
+    while h < m1:
+        for i in range(0, m1, h * 2):
+            A[i:i+h, :], A[i+h:i+2*h, :] = A[i:i+h, :] + A[i+h:i+2*h, :], A[i:i+h, :] - A[i+h:i+2*h, :]
+            # this is done to skip the loop (2-3x faster)
+        h *= 2
+    return A

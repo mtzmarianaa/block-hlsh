@@ -86,7 +86,7 @@ def rand_nystrom_svd(A: np.array, k: int, l: int, comm: MPI.Comm, name = 'c-bloc
 
 
 
-def rand_nystrom_svdTesting(A: np.array, l: int, name: str = 'c-block hrht', s: int = 4, p: int = 0, seedLocal: int = 166297, seedGlobal: int = 257):
+def rand_nystrom_svdTesting(A: np.array, m: int, n:int, l: int, comm: MPI.Comm, name: str = 'c-block hrht', s: int = 4, seedLocal: int = 166297, seedGlobal: int = 257):
     """
     Compute the randomized Nyström rank k approximation given the name of a sketching
     matrix Omega (uses SVD instead of Cholesky). The method relies on the
@@ -104,7 +104,7 @@ def rand_nystrom_svdTesting(A: np.array, l: int, name: str = 'c-block hrht', s: 
     :param seedLocal: local seed for the processors
     :param seedGlobale: global seed on all of the processors
     """
-    n = A.shape[0]
+    rank = comm.Get_rank()
     # Sketching section
     if type(name) != str:
         Omega = name
@@ -119,14 +119,20 @@ def rand_nystrom_svdTesting(A: np.array, l: int, name: str = 'c-block hrht', s: 
         else:
             if name == 'c-block hrht':
                 sketchMethod = c_hrht
-            print("Starting to sketch from left")
-            C = sketchMethod(A.T, l = l, p = p, s = s, seedLocal = seedLocal, seedGlobal = seedGlobal)
-            print("starting to sketch from right")
-            B = sketchMethod(C.T, l = l, p = p, s = s, seedLocal = seedLocal, seedGlobal = seedGlobal)
+            C = sketchMethod(A = A, m = m, n = n, l = l, comm = comm, s = s, seedGlobal = seedGlobal, seedLocal = seedLocal, side = "right")
+            comm.Barrier()
+            B = sketchMethod(A = C, m = n, n = l, l = l, comm = comm, s = s, seedGlobal = seedGlobal, seedLocal = seedLocal)
     # Assembling section
-    Ub, Sb, Vb = svd(B)
-    L = Ub@np.diag(np.sqrt(Sb))@Vb
-    Z = np.linalg.solve(L, C.T).T
-    Q, R = np.linalg.qr(Z)
-    U_t, Sigma, _ = svd(R)
+    Q = np.ones((1,1))
+    U_t = np.ones((1,1))
+    Sigma = np.ones((1,1))
+    if rank == 0:
+        Ub, Sb, Vb = svd(B, full_matrices=False)
+        Linv = Ub@np.diag(np.sqrt(1/Sb))
+        Z = C@Linv
+        Q, R = qr(Z)
+        U_t, Sigma, _ = svd(R, full_matrices=False)
+        # Z = np.linalg.solve(L, C.T).T
+        # Q, R = np.linalg.qr(Z)
+        # U_t, Sigma, _ = svd(R)
     return Q, U_t, np.diag(Sigma**2)

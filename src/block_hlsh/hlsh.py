@@ -43,8 +43,10 @@ def c_hrht(A: np.array, m: int, n: int, l: int, comm: MPI.Comm, s: int = 4,
     rank = comm.Get_rank()
     side = side.lower()
     # Apply the randomized Hadamard transform
+    #print("For A_had")
     A_had = c_randHadamard(A = A, m = m, n = n, comm = comm, 
                            seedLocal = seedLocal, side = side)
+    #print("For H_hat")
     if rank == 0 and (side == "left" or side == "l"):
         # Generate the s-hashing/OSNAP matrix
         S = s_hashing(l = l, r = A_had.shape[0], s = s, seedGlobal = seedGlobal)
@@ -55,8 +57,10 @@ def c_hrht(A: np.array, m: int, n: int, l: int, comm: MPI.Comm, s: int = 4,
         Asketch = A_had@S.T
         # print("Sketch done")
     else:
-        Asketch = None
+        Asketch = np.zeros((1,1))
     return Asketch
+
+
 
 
 

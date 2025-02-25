@@ -59,16 +59,18 @@ r = int(m/size)
 l = n*4
 tNorm = 2
 s = 25
-saveLevGapInfo = True # If to save the leverage/row norms gap information or not
-saveOrt = True   # If save a imshow of the orthogonal matrices tested or not
+nExp = 10 # Number experiments to do per random matrix, each time we generate a new random matrix (different seed)
+saveRandHad = False # If to save the leverage/row norms gap information or not
+saveOrt = False  # If save a imshow of the orthogonal matrices tested or not
 saveHhat = False # If we should save Hhat or not
 saveSing = True # If save the singular values of \hat{H}V
-saveGauss = True # If true, save the singular values and leverage scores of GV, G is Gaussian
+saveGauss = False # If true, save the singular values and leverage scores of GV, G is Gaussian
 saveGaussDiag = True # If true, save the singular values and lev scores of diag(g)*\hat{H}V, g Gaussian vector
 pathPlots = "/Users/mmartine/Library/Mobile Documents/com~apple~CloudDocs/Documents/Documents - Mariana’s MacBook Pro/EPFL/Block HRHT/Figures/ExperimentsLeverageScores/TestMatricesStructure/"
 tests = [1,  2,  3,  4,  5,  6,  7,  8,  9, 10,
-        11, 12, 13, 14, 15, 16, 17,
+        11, 12, 13, 14, 15, 16, 17, 18, 19,
         31, 32, 33, 34, 36, 37, 38, 39] # matrices to test from createTestMatrices.py
+#tests = [31] # matrices to test from createTestMatrices.py
 
 if rank == 0:
     # Create the test matrices and their labels
@@ -80,10 +82,39 @@ if rank == 0:
 
 comm.Barrier()
 
-H_hat = c_randHadamard(A = np.eye(m), m = m, n = m, comm = comm)
-if rank == 0 and saveHhat:
-    _, S_hhat, _ = svd(H_hat, full_matrices = False)
-    np.savetxt('./data/S_hhat_' + str(size) + '.csv', S_hhat, delimiter= ",")
+def createPreconditioner(type, nExp, seed = 166297):
+    '''
+    Depending on the type wanted creates a preconditioner.
+    Returns a list of the type of random matrices asked and
+    the string to save the necessary files
+    '''
+    mats = []
+    if type == 'randHadamard' or type == 'rHad':
+        sF = ''
+        for i in range(nExp):
+            H_hat = c_randHadamard(A = np.eye(m), m = m, n = m, comm = comm, seedLocal=seed + 342*i)
+            mats += [H_hat]
+    elif type == 'Gauss' or type == 'g':
+        sF = "Gauss"
+        for i in range(nExp):
+            np.random.seed(166297 + nExp)
+            mats += [1/sqrt(r)*np.random.normal(size=(r,m))]
+    elif type == 'dGaussHat' or type == 'dG':
+        sF = 'dGaussHat'
+        for i in range(nExp):
+            np.random.seed(1297*i)
+            print("Starting to create the Hadamard matrix")
+            H_hat = c_randHadamard(A = np.eye(m), m = m, n = m, comm = comm, seedLocal=seed + 342*i)
+            print("Starting to assemble")
+            mats += [1/sqrt(r)*np.diag(np.random.normal(size = r))@H_hat]
+    return mats, sF
+        
+H_hats, sF_hats = createPreconditioner('randHadamard', nExp)
+#H_hat = c_randHadamard(A = np.eye(m), m = m, n = m, comm = comm)
+# if rank == 0 and saveHhat:
+#     _, S_hhat, _ = svd(H_hat, full_matrices = False)
+#     np.savetxt('./data/S_hhat_' + str(size) + '.csv', S_hhat, delimiter= ",")
+
 
 def levAnalysis(V, mat, saveSing = False):
     '''
@@ -124,16 +155,11 @@ def testMatrices(listMat, type):
     randHadamard, Gauss, dGaussHat
     '''
     if type == 'randHadamard' or type == 'rHad':
-        mat = H_hat
-        sF = ''
+        mats, sF = H_hats, sF_hats
     elif type == 'Gauss' or type == 'g':
-        np.random.seed(166297)
-        mat = 1/sqrt(r)*np.random.normal(size=(r,m))
-        sF = "Gauss"
+        mats, sF = createPreconditioner('Gauss', nExp)
     elif type == 'dGaussHat' or type == 'dG':
-        np.random.seed(166297)
-        mat = np.diag(np.random.normal(size = r))@H_hat
-        sF = 'dGaussHat'
+        mats, sF = createPreconditioner('dGaussHat', nExp)
     # Use the levAnalysis function to get the desired information
     data = dict()
     data["m"] = m
@@ -142,6 +168,7 @@ def testMatrices(listMat, type):
     data["l"] = l
     data["tests"] = tests
     data["test desc"] = listDes
+    data["nExp"] = nExp
     dataSU = dict()
     dataSU["m"] = m
     dataSU["n"] = n
@@ -149,6 +176,7 @@ def testMatrices(listMat, type):
     dataSU["l"] = l
     dataSU["tests"] = tests
     dataSU["test desc"] = listDes
+    dataSU['nExp'] = nExp
     datahashSU = dict()
     datahashSU["m"] = m
     datahashSU["n"] = n
@@ -156,13 +184,19 @@ def testMatrices(listMat, type):
     datahashSU["l"] = l
     datahashSU["tests"] = tests
     datahashSU["test desc"] = listDes
+    datahashSU['nExp'] = nExp
     for i in range(len(listMat)):
         print("Lev analysis for test matrix: ", tests[i])
         V = listMat[i]
-        data_Ui, SU, hashSU = levAnalysis(V, mat, saveSing = saveSing)
-        data["V" + str(tests[i])] = data_Ui
-        dataSU["V" + str(tests[i])] = SU
-        datahashSU["V" + str(tests[i])] = hashSU
+        data["V" + str(tests[i])] = []
+        dataSU["V" + str(tests[i])] = []
+        datahashSU["V" + str(tests[i])] = []
+        for k in range(nExp):
+            mat = mats[k]
+            data_Ui, SU, hashSU = levAnalysis(V, mat, saveSing = saveSing)
+            data["V" + str(tests[i])] += [data_Ui]
+            dataSU["V" + str(tests[i])] += [SU]
+            datahashSU["V" + str(tests[i])] += [hashSU]
     # Save the information regarding the leverage scores
     with open('./data/levGap' + sF + str(size) + '.json', 'w') as f:
         json.dump(data, f, indent = 4)
@@ -178,7 +212,7 @@ def testMatrices(listMat, type):
 
 comm.Barrier()
 
-if rank == 0 and saveLevGapInfo:
+if rank == 0 and saveRandHad:
     testMatrices(listMat, 'randHadamard')
 
 if rank == 0 and saveGauss:
