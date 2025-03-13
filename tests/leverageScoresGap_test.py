@@ -59,7 +59,7 @@ r = int(m/size)
 l = n*4
 tNorm = 2
 s = 25
-nExp = 10 # Number experiments to do per random matrix, each time we generate a new random matrix (different seed)
+nExp = 1 # Number experiments to do per random matrix, each time we generate a new random matrix (different seed)
 saveRandHad = False # If to save the leverage/row norms gap information or not
 saveOrt = False  # If save a imshow of the orthogonal matrices tested or not
 saveHhat = False # If we should save Hhat or not
@@ -67,10 +67,7 @@ saveSing = True # If save the singular values of \hat{H}V
 saveGauss = False # If true, save the singular values and leverage scores of GV, G is Gaussian
 saveGaussDiag = True # If true, save the singular values and lev scores of diag(g)*\hat{H}V, g Gaussian vector
 pathPlots = "/Users/mmartine/Library/Mobile Documents/com~apple~CloudDocs/Documents/Documents - Mariana’s MacBook Pro/EPFL/Block HRHT/Figures/ExperimentsLeverageScores/TestMatricesStructure/"
-tests = [1,  2,  3,  4,  5,  6,  7,  8,  9, 10,
-        11, 12, 13, 14, 15, 16, 17, 18, 19,
-        31, 32, 33, 34, 36, 37, 38, 39] # matrices to test from createTestMatrices.py
-#tests = [31] # matrices to test from createTestMatrices.py
+tests = [20] # matrices to test from createTestMatrices.py
 
 if rank == 0:
     # Create the test matrices and their labels

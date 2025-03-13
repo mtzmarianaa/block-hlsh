@@ -75,7 +75,8 @@ for li in range(len(ls)):
     timeThisL = 0
     if rank == 0:
         dataNystromHere[str(l)] = {}
-        dataNystromHere[str(l)]["Ranks"] = 50*np.arange(1, l//50+1)
+        ranks = 50*np.arange(1, l//50+1)
+        dataNystromHere[str(l)]["Ranks"] = ranks.tolist()
         ErrorsApproxRanks = np.empty((nExp, l//50))
         condThisL = np.empty((nExp, l//50))
     for k in range(nExp):
@@ -101,8 +102,8 @@ for li in range(len(ls)):
     # Save into the directory
     if rank == 0:
         dataNystromHere[str(l)]["Average time"] = timeThisL/nExp
-        dataNystromHere[str(l)]["Errors Approx Ranks"] = ErrorsApproxRanks
-        dataNystromHere[str(l)]["Average condition"] = np.mean(condThisL, axis = 0)
+        dataNystromHere[str(l)]["Errors Approx Ranks"] = ErrorsApproxRanks.tolist()
+        dataNystromHere[str(l)]["Average condition"] = np.mean(condThisL, axis = 0).tolist()
 
 
 #####################################
@@ -114,7 +115,9 @@ if rank == 0:
     # See if we have run this experiment but with different processors
     filePathOut = "./data/Nystrom/" + outName + ".json"
     if os.path.isfile(filePathOut):
-        dataNystrom = json.load(filePathOut)
+        with open(filePathOut, 'r') as f:
+            dataNystrom = json.load(f)
+        f.close()
         if str(size) in dataNystrom:
             del dataNystrom[str(size)] # Delete the past experiment ran with this amount of procs
     else:

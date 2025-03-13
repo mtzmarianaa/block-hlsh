@@ -37,10 +37,13 @@ def colorFader(c1: str, c2: str, nCol: int): #fade (linear interpolate) from col
     return [mpl.colors.to_hex( (1-r)*c1 + r*c2 ) for r in rg ]
 
 def colorFader3(c1: str, c2: str, c3: str, nCol: int): #fade (linear interpolate) from color c1 (at mix=0) to c2 (mix=1)
-    n1 = floor(nCol/2)
-    col1 = colorFader(c1, c2, n1)
-    col2 = colorFader(c2, c3, nCol - n1 + 1)[1:]
-    return col1 + col2
+    if nCol == 3:
+        return [c1, c2, c3]
+    else:
+        n1 = floor(nCol/2)
+        col1 = colorFader(c1, c2, n1)
+        col2 = colorFader(c2, c3, nCol - n1 + 1)[1:]
+        return col1 + col2
 
 def fwht_mat(A, copy = True): 
     '''

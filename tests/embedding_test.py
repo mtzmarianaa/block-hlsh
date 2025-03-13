@@ -19,7 +19,7 @@ sys.path.append(SCRIPTS_PATH)
 import numpy as np
 import time
 from numpy.linalg import norm, svd
-from tests.createTestMatrices import create_A3
+from tests.createTestMatrices import create_A8, create_A11
 import os
 import json
 from src.block_hlsh.hlsh import *
@@ -27,18 +27,19 @@ from mpi4py import MPI
 from src.block_hlsh.hlsh import c_hrht
 from src.block_hlsh.utils import blockPrint
 
-
-outName = "Embedding_YPMSD_7**10_8192"
+mainName = "SumSqrt_"
+m, n = 2**16, 450
+matName = mainName + str(m)
+outName = "Embedding_" + matName
 verbose = True
 comm = MPI.COMM_WORLD
 rank = comm.Get_rank()
 size = comm.Get_size()
-m, n = 2**15, 90
 r = m//size
-ls = [2**8, 2**9, 2**10]
-ss = [1, 25, 50, 100]
-nExp = 10 # Number experiments to do per random matrix, each time we generate a new random matrix (different seed)
-tests = [3]
+ls = [450, 500, 550, 600, 650, 700]
+ss = [1, 2, 4, 6, 8, 10]
+nExp = 5 # Number experiments to do per random matrix, each time we generate a new random matrix (different seed)
+tests = [7]
 nTests = len(tests)
 
 if not verbose:
@@ -57,27 +58,28 @@ if rank == 0:
 ####### TEST 1: Using the YearPredictionMSD data set raw (without the kernel transformation)
 #######         we try to approximate its singular values using the block hlsh
 
-
+A = np.zeros((m,n), dtype = float)
 if rank == 0:
-    A, labelA = create_A3(m, n)
+    A, labelA = create_A11(m, n)
+comm.Barrier()
 
 for li in range(len(ls)):
     l = ls[li]
     if rank == 0:
-        SSketchSave = np.zeros((nExp, len(ss), l))
+        SSketchSave = np.zeros((nExp, len(ss), n))
     for si in range(len(ss)):
         s = ss[si]
         for k in range(nExp):
             start = time.time()
             Asketch = c_hrht(A = A, m = m, n = n, l = l, comm = comm, s = s,
-                            seedLocal = 166297 + si, seedGlobal = 45 + si*li, side = "left")
+                            seedLocal = 166297 + si*(k+2) + 10*k + li, seedGlobal = 45 + si*li*k + 10*k + li, side = "left")
             end = time.time()
             if rank == 0:
                 times[li, si] += end - start
                 _, SSketch, _ = svd(Asketch, full_matrices = False)
                 SSketchSave[k, si, :] = SSketch
     if rank == 0:
-        dataEmbeddingHere["Sigma " + str(l)] = SSketchSave
+        dataEmbeddingHere["Sigma " + str(l)] = SSketchSave.tolist()
 
 #####################################
 #####################################
@@ -88,20 +90,22 @@ if rank == 0:
     times = times/nExp # To get the average run times
     filePathOut = "./data/Embedding/" + outName + ".json"
     if os.path.isfile(filePathOut):
-        dataEmbedding = json.load(filePathOut)
+        with open(filePathOut, 'r') as f:
+            dataEmbedding = json.load(f)
+        f.close()
         if str(size) in dataEmbedding:
             del dataEmbedding[str(size)] # Delete the past experiment ran with this amount of procs
     else:
         # We have not run this experiment with this many processors
         dataEmbedding = {}
-        dataEmbedding["Matrix name"] = "YPMSD"
+        dataEmbedding["Matrix name"] = matName
         dataEmbedding["ls"] = ls
         dataEmbedding["ss"] = ss
         dataEmbedding["nExp"] = nExp
         _, SA, _ = svd(A, full_matrices = False)
-        dataEmbeddingHere["SA"] = SA  # The true singular values of A
-    dataEmbeddingHere["times"] = times/nExp # Average run times
+        dataEmbeddingHere["SA"] = SA.tolist()  # The true singular values of A
+    dataEmbeddingHere["times"] = (times/nExp).tolist() # Average run times
     dataEmbedding[str(size)] = dataEmbeddingHere #Put
-    with open(filePathOut) as f:
+    with open(filePathOut, 'w') as f:
         json.dump(dataEmbedding, f, indent = 4)
     f.close()

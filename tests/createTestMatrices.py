@@ -6,6 +6,8 @@ from numpy.linalg import svd, qr, norm
 import scipy
 from scripts.gen_mnist import createMNISTMatrix
 from scripts.gen_YPMSD import createYPMSDMatrix, read_data
+from scripts.gen_YPMSD import read_data as read_data_YPMSD
+from scripts.gen_mnist import read_data as read_data_MNIST
 from math import sqrt
 import mat73
 import imageio
@@ -264,6 +266,31 @@ def create_V19(m,n):
     V19, txt = create_V14(m,n, rep = 16)
     return V19, txt
 
+def create_V20(m,n, p = 4, q = 1, seed = 19):
+    '''
+    Test matrix 20: Aligned right singular vectors, 
+    pairwise orthogonal right singular vectors not canonical.
+    These right and left singular vectors are taken at random.
+    '''
+    if m//p > n:
+        mode = 'reduced'
+    else:
+        mode = 'complete'
+    np.random.seed(seed + 2)
+    U = np.random.normal(size = (m//p, n//p))
+    U, _, = qr(U, mode = mode)
+    Sigma = np.diag([q**(i/2) for i in range(n//p)])
+    V = np.eye(n)
+    np.random.seed(seed)
+    ind = np.random.choice(np.arange(n), size = n, replace = False)
+    V[ind, :] = V
+    A = np.zeros((m,n))
+    for i in range(p):
+        A[i*(m//p):(i+1)*(m//p), :] = U@Sigma@V[i*(n//p):(i+1)*(n//p), :]
+    return A, "aligned right singular vectors, pairwise orthogonal right singular vectors"
+
+
+
 def create_V31(m,n):
     '''
     Test matrix 31: left singular matrix from k49_norm_10NN from suitesparse.
@@ -406,5 +433,103 @@ def create_A3(m, n):
     '''
     n = min(n, 90)
     m = min(m, 2**18)
-    A, _ = read_data("./data/YearPredictionMSD.txt", nrows = m, size = n)
-    return A
+    A, _ = read_data_YPMSD("./data/YearPredictionMSD.txt", nrows = m, size = n)
+    return A, "YPMSD raw"
+
+def create_A4(m,n):
+    '''
+    The MNIST data set RAW, without the kernel transform
+    '''
+    n = min(n, 784)
+    A, _ = read_data_MNIST(filename = "./data/mnist_780", nrows = m, size = n, save = False)
+    return A, "MNIST raw"
+
+def create_A6(m,n):
+    '''
+    Test matrix 6: Goodwin_071 RAw from suitesparse.
+    Finite element discretization of the Navier-Stokes and similar
+    transport equations on various geometries from Ralph Goodwin.
+    '''
+    mat_suitsparse = mat73.loadmat("./data/testMatrices/Goodwin_071.mat")
+    A = mat_suitsparse['Problem']['A'].toarray()
+    A = A[0:m, 0:n]
+    return A, "Goodwin_071"
+
+def create_A7(m,n, alpha = 0.8):
+    '''
+    Test matrix A7: U Sigma Vt, U and V are random
+    orthogonal matrices. sigma_{1} = 1, \sigma_{i} = alpha^(i-1)
+    '''
+    break1 = 0
+    break2 = break1 + n//3
+    U = np.zeros((m,n), dtype = float)
+    V = np.zeros((n,n), dtype = float)
+    for i in range(n):
+        indXU = np.random.randint(0, m, size = m//400)
+        indXV = np.random.randint(0, n, size = n//200)
+        U[indXU, i] = np.random.normal(scale = 10, size = (m//400,))
+        V[indXV, i] = np.random.normal(scale = 20, size = (n//200,))
+    U, _ = np.linalg.qr(U, mode = 'reduced')
+    V, _ = np.linalg.qr(V, mode = 'reduced')
+    sigma1 = [(-100/break1**2)*(i - break1)*(i + break1) for i in range(break1)]
+    sigma2 = (break2 - break1)*[1]
+    sigma3 = [alpha**(i/4) for i in range(0, n - break2)]
+    sigma = np.array(sigma1 + sigma2 + sigma3)
+    return U@np.diag(sigma)@V.T, "Exponential Distribution"
+
+def create_A8(m,n, alpha = 0.80):
+    '''
+    Test matrix A8: U Sigma Vt, U and V are random
+    orthogonal matrices. sigma_{1} = 1, \sigma_{i} = alpha^(i-1)
+    '''
+    break1 = n//6
+    break2 = break1 + n//6
+    break3 = break2 + n//6
+    break4 = break3 + n//6
+    break5 = break4 + n//6
+    U = np.zeros((m,n), dtype = float)
+    #V = np.zeros((n,n), dtype = float)
+    for i in range(n):
+        indXU = np.random.randint(0, m, size = m//400)
+        indXV = np.random.randint(0, n, size = n//200)
+        U[indXU, i] = np.random.normal(scale = 10, size = (m//400,))
+        #V[indXV, i] = np.random.normal(scale = 20, size = (n//200,))
+    U, _ = np.linalg.qr(U, mode = 'reduced')
+    # Change the leverage scores
+    weights = np.exp(np.linspace(-5, 10, m))
+    weights[np.random.choice(range(m), size = m, replace = False)] = weights/norm(weights)
+    U = (weights*U.T).T
+    # V, _ = np.linalg.qr(V, mode = 'reduced')
+    V = np.eye(n)
+    sigma1 = break1*[2.0]
+    sigma2 = [alpha**(i/4) for i in range(0, break1)]
+    sigma3 = (break3 - break2)*[sigma2[-1]]
+    sigma4 = [alpha**(i/4) for i in range(break1, break2)]
+    sigma5 = (break5 - break4)*[sigma4[-1]]
+    sigma6 = [alpha**(i/4) for i in range(break2, break3)]
+    sigma = np.array(sigma1 + sigma2 + sigma3 + sigma4 + sigma5 + sigma6)
+    return U@np.diag(sigma)@V.T, "Soft stairs"
+
+def create_A10(m,n):
+    '''
+    Test matrix 10: f(x,y) = (sin(10*(y + x)))/(cos(100*(y - x)) + 1.1)
+    '''
+    x = np.arange(n)
+    y = np.arange(m)
+    A = np.zeros((m,n))
+    for i in range(n):
+        A[:, i] = ( np.sin(100*(y + x[i])) )/( np.cos(100*(y - x[i])) + 1.1 )
+    return A, "f discretized"
+
+def create_A11(m,n, a = 0.2, b = 2.0):
+    '''
+    Test matrix 11: from the sum square root tensor in Kressner STTA
+    '''
+    A = np.zeros((m,n))
+    i2 = np.arange(m)
+    fixm = (m - i2)/(m - 1)*a + (i2 - 1)/(m - 1)*b
+    for i in range(n):
+        A[:, i] = fixm + (n - i)/(n - 1)*a + (i - 1)/(n - 1)*b
+    A = np.sqrt(A)
+    return A, "sum sqrt"
+
