@@ -19,7 +19,7 @@ sys.path.append(SCRIPTS_PATH)
 import numpy as np
 import time
 from numpy.linalg import norm, svd
-from tests.createTestMatrices import create_A8, create_A11
+from tests.createTestMatrices import create_A8, create_A11 as create1, create2
 import os
 import json
 from src.block_hlsh.hlsh import *

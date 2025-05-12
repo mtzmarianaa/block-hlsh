@@ -10,29 +10,41 @@ from utils import fwht_mat
 # Uses ray to be able to parallelize when possible
 
 
-def randHadamard(Ai: np.array, seedLocal: int = 166297):
+def randHadamard(Ai: np.array, seedLocal: int = 166297, rotLevel = 3):
     '''
     Randomized Hadamard transform performed on the (sub)matrix Ai.
     This matrix is defined as:
-        C = H*D*Ai
+        C = H*D*Ai               rotation level = 0
+        C = H*R1*D*Ai            rotation level = 1
+        C = H*G*R1*D*Ai          rotation level = 2
+        C = H*R2*G*R1*D*Ai       rotation level = 3
     In this definition H is an rxr scaled Hadamard matrix, D is a 
     diagonal Rademacher matrix, and Ai is the (sub)matrix to which the
     transform is going to be applied to.
     :param Ai: rxc matrix to which the transform is going to be applied to
-    :param seedLocal: local seed for the diagonal Rademacher matrix
+    :param seedLocal: local seed for the diagonal Rademacher matrix.
     '''
     r = Ai.shape[0]
     seed(seedLocal)
     D = np.array([1/sqrt(r) if random() < 0.5 else -1/sqrt(r) for _ in range(r)])
-    C = fwht_mat( (D*Ai.T).T )
+    Ai = (D*Ai.T).T
+    if rotLevel >= 1:
+        Ai = mixRows(Ai, seedLocal = seedLocal + 1)
+    if rotLevel >= 2:
+        Ai = randGivens(Ai, seedLocal = seedLocal + 390)
+    if rotLevel >= 3:
+        Ai = mixRows(Ai, seedLocal = seedLocal + 2301)    
+    C = fwht_mat( Ai )
     return C
 
-
-def randHadamardDouble(Ai: np.array, seedLocal: int = 166297):
+def randHadamardDouble(Ai: np.array, seedLocal: int = 166297, rotLevel = 3):
     '''
     Double sided Randomized Hadamard transform performed on the (sub)matrix Ai.
     This matrix is defined as:
-        C = D1*D*D0*Ai
+        C = D1*H*D0*Ai               rotation level = 0
+        C = D1*H*R1*D0*Ai            rotation level = 1
+        C = D1*H*G*R1*D0*Ai          rotation level = 2
+        C = D1*H*R2*G*R1*D0*Ai       rotation level = 3
     IN this definition H is an rxr scaled Hadamard matrix, D0 and D1 are
     two independent diagonal Rademacher matrices, and Ai is the (sub)matrix
     to which the transform is going to be applied to.
@@ -42,12 +54,17 @@ def randHadamardDouble(Ai: np.array, seedLocal: int = 166297):
     r = Ai.shape[0]
     seed(seedLocal)
     D0 = np.array([1 if random() < 0.5 else -1 for _ in range(r)])
+    Ai = (Ai.T*D0).T
     seed(seedLocal + 243820)
     D1 = np.array([1 if random() < 0.5 else -1 for _ in range(r)])
-    C = (D1*(fwht_mat( (D0*Ai.T).T ) ).T).T
+    if rotLevel >= 1:
+        Ai = mixRows(Ai, seedLocal = seedLocal + 1)
+    if rotLevel >= 2:
+        Ai = randGivens(Ai, seedLocal = seedLocal + 390)
+    if rotLevel >= 3:
+        Ai = mixRows(Ai, seedLocal = seedLocal + 2301) 
+    C = (D1*(fwht_mat( Ai ) ).T).T
     return C
-
-
 
 def randFourier(Ai: np.array, seedLocal: int = 166297):
     '''
@@ -65,8 +82,6 @@ def randFourier(Ai: np.array, seedLocal: int = 166297):
     D = np.array([1 if random() < 0.5 else -1 for _ in range(r)])
     C = fft(D*Ai, norm = "ortho")
     return C
-
-
 
 def randFourierDouble(Ai: np.array, seedLocal: int = 166297):
     '''
@@ -86,4 +101,45 @@ def randFourierDouble(Ai: np.array, seedLocal: int = 166297):
     D1 = np.array([1 if random() < 0.5 else -1 for _ in range(r)])
     C = D1*fft(D0*Ai, norm = "ortho")
     return C
+
+def randGivens(Bi: np.array, seedLocal: int = 166297, inplace = False):
+    '''
+    Applies block Givens rotation (pairwise to the rows of Bi), each
+    one with a random angle uniformly distributed on [0, 2*pi].
+    '''
+    r, n = Bi.shape
+    if not inplace:
+        B_i = np.copy(Bi)
+    else:
+        B_i = Bi
+    a = np.arange(0, r, 2)
+    b = np.arange(1, r, 2)
+    for i in range(r//2):
+        np.random.seed(seedLocal + i)
+        theta = np.random.uniform(0, 2*np.pi)
+        c, s = np.cos(theta), np.sin(theta)
+        rowA = np.copy( B_i[a[i], :] )
+        rowB = np.copy( B_i[b[i], :])
+        B_i[a[i], :] = c*rowA + s*rowB
+        B_i[b[i], :] = -s*rowA + c*rowB
+    return B_i
+
+def mixRows(Bi: np.array, seedLocal: 112, inplace = False):
+    '''
+    Given Bi, an r x n matrix we return a matrix B_i which has the 
+    same rows as Bi but in random locations. Equivalent to R Bi, where
+    R are rows of the identity matrix scattered at random rows.
+    '''
+    r, n = Bi.shape
+    if not inplace:
+        B_i = np.copy(Bi)
+    else:
+        B_i = Bi
+    np.random.seed(seedLocal)
+    R = np.choice(np.arange(r), size = r, replace = False)
+    return B_i[R, :]
+
+
+
+
 
