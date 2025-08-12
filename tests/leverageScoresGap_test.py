@@ -19,7 +19,6 @@ from src.block_hlsh.lsh import *
 from src.block_hlsh.utils import *
 from tests.createTestMatrices import createTestMatrices
 from numpy.linalg import norm, svd
-import os
 from mpi4py import MPI
 import matplotlib.pyplot as plt
 import cmasher as cmr
@@ -72,7 +71,7 @@ tests = [20] # matrices to test from createTestMatrices.py
 if rank == 0:
     # Create the test matrices and their labels
     ##########
-    listMat, listDes = createTestMatrices(m,n, tests = tests)
+    listMat, listDes, _ = createTestMatrices(m,n, tests = tests)
     ## Define identity matrix to use
     I = np.eye(n)
     print("\n\n\n")

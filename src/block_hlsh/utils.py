@@ -67,3 +67,14 @@ def blockPrint():
 # Restore printing
 def enablePrint():
     sys.stdout = sys.__stdout__
+
+
+def wesAndersonColors():
+    '''
+    Wes Anderson colors for plots.
+    '''
+    c_WA = ['#980017', '#A5021D', '#E20032', '#CF3E23', '#D44C00', '#E17300', '#F29900', '#F7BC00', '#E3C300', '#AA9226',
+            '#C37698', '#FE757D', '#EF9684', '#E2CEAB', '#DCD2C8', '#F4C251', '#D48C42', '#996E1F', '#74491F', '#3F2B12',
+             '#2F88A6', '#008E74', '#6C6E00', '#534658', '#2A2446', '#463A68', '#545A7E', '#4A7B89', '#63ABB9', '#A0C6D3' ]
+    return c_WA
+

@@ -13,86 +13,82 @@ SCRIPTS_PATH = os.path.join(
 sys.path.append(PROJECT_PATH)
 sys.path.append(SOURCE_PATH)
 sys.path.append(SCRIPTS_PATH)
-pathPlots = "/Users/mmartine/Library/Mobile Documents/com~apple~CloudDocs/Documents/Documents - Mariana’s MacBook Pro/EPFL/Block HRHT/Figures/ExperimentsNystrom/"
+pathPlots = "/Users/mmartine/Library/Mobile Documents/com~apple~CloudDocs/Documents/"
+pathPlots += "Documents - Mariana’s MacBook Pro/EPFL/Block HRHT/Figures/diagPoly/"
 
 import numpy as np
 import matplotlib.pyplot as plt
 import json
-from src.block_hlsh.utils import colorFader
+from src.block_hlsh.utils import wesAndersonColors
 
-inName = "Nystrom_YPMSD_7**10_65536"
+cWA = wesAndersonColors() # Wes Anderson color pallete
+colsRotLevs = [ cWA[0], cWA[2], cWA[4], cWA[6], cWA[10], cWA[11] ] # Warms
+
+inName = "nystrom_polynomial_13_1d"  # Name of the input file to read
 
 # Read data
 filePathIn = "./data/Nystrom/" + inName + ".json"
 with open(filePathIn, 'r') as f:
-    dataNystrom = json.load(f)
+    data = json.load(f)
 f.close()
-matName = dataNystrom["Matrix name"]
 
-ps = list(dataNystrom.keys())[2:]
-ls = dataNystrom[ps[0]]['ls']
+n = data['n']
+ls = data['ls']
+ss = data['ss']
+ranks = np.array(data['ranks'])
+tests = data['tests']
+rotLevs = data['rotLevs']
 
-maxErr = np.max( np.array( [ np.mean( dataNystrom[p][ str(ls[0])]["Errors Approx Ranks"], 
-                                     axis = 0) for p in ps] ) )
-minErr = np.min( np.array( [ np.mean( dataNystrom[p][ str(ls[-1])]["Errors Approx Ranks"], 
-                                     axis = 0) for p in ps] ) )
-colorsPerLi = colorFader("#003eff", "#581845", len(ls))
-colorsPerPi = ["#fac92c", "#2178ae", "#ef3c23", "#f7b0be"]
+pTest = ['p2']
 
-# For each p we plot separately, varying l and the approximation rank
-for pi in range(len(ps)):
-    p = ps[pi]
-    plt.figure()
-    for li in range(len(ls)):
-        l = ls[li]
-        meanError = np.mean( dataNystrom[p][str(l)]["Errors Approx Ranks"], axis = 0 )
-        plt.loglog( dataNystrom[p][str(l)]["Ranks"], meanError, c = colorsPerLi[li], 
-                 marker = "*", label = "l = " + str(l) )
-    plt.title("Rank k approximation using Nystrom, p = " + p)
-    plt.xlabel("Approximation rank")
-    plt.ylabel("Relative l2 error")
-    plt.legend()
-    plt.ylim(minErr, 1.1*maxErr)
-    plt.savefig(pathPlots + matName + "_MeanErrorsApproxRankDifferent_l_p"+p)
+for test in tests:
+    dataHere = data[str(test)]  # Local subdict
+    description = dataHere['description']
+    svd_errors = np.array( dataHere['svd_errors'] ) # Best rank k approximation via svd
+    svd_errors_spectral = svd_errors[0, :]
+    svd_errors_fro = svd_errors[1, :]
+    for i1 in range(len(pTest)):
+        p = pTest[i1]
+        dataHereP = dataHere[p]
+        for i_l in range(len(ls)):
+            l = ls[i_l]
+            for i_s in range(len(ss)):
+                s = ss[i_s]
+                dataAllR = np.array( [ dataHere[p][ 'rL' + str(rotL) ] for rotL in rotLevs ] )
+                dataAllR = np.mean(dataAllR, axis = 1)
+                maxPlot = 1.1*np.max(dataAllR)
+                minPlot = 0.5*np.min(dataAllR[dataAllR > 0])
+                # Plot for 2 norm error
+                plt.figure()
+                for i_rot in range(len(rotLevs)):
+                    dataPlotHere = dataAllR[i_rot, 0, i_l, i_s, :]
+                    plt.plot( ranks[dataPlotHere > 0], dataPlotHere[dataPlotHere > 0],
+                            label =  '$\Psi_{ ' + str(rotLevs[i_rot]) + ' }$',
+                            color = colsRotLevs[i_rot],
+                            marker = '+' )
+                plt.plot( ranks, svd_errors_spectral, color = 'black', marker = 'o', alpha = 0.5, linewidth = 1.5,
+                         label = 'Best rank $k$ via SVD' )
+                plt.legend()
+                plt.xlabel('Rank $k$')
+                plt.ylabel('Relative 2 norm error')
+                plt.ylim(minPlot, maxPlot)
+                plt.yscale('log')
+                # plt.savefig(pathPlots + '2normError_p' + p + '_l' + str(l) + '_s' + str(s) + '.png', dpi = 400)
 
+                # Plot for frobenius norm error
+                plt.figure()
+                for i_rot in range(len(rotLevs)):
+                    dataPlotHere = dataAllR[i_rot, 1, i_l, i_s, :]
+                    plt.plot( ranks[dataPlotHere > 0], dataPlotHere[dataPlotHere > 0],
+                            label =  '$\Psi_{ ' + str(rotLevs[i_rot]) + ' }$',
+                            color = colsRotLevs[i_rot],
+                            marker = '+' )
+                plt.plot( ranks, svd_errors_fro, color = 'black', marker = 'o', alpha = 0.5, linewidth = 1.5,
+                         label = 'Best rank $k$ via SVD' )
+                plt.legend()
+                plt.xlabel('Rank $k$')
+                plt.ylabel('Relative Frobenius error')
+                plt.ylim(minPlot, maxPlot)
+                plt.yscale('log')
+                # plt.savefig(pathPlots + 'froError_p' + p + '_l' + str(l) + '_s' + str(s) + '.png', dpi = 400)
 
-ranks_p = dataNystrom[p][str(ls[2])]["Ranks"]
-meanErrors_p = np.zeros((len(ps), len(ranks_p)))
-stDevErrors_p = np.zeros((len(ps), len(ranks_p)))
-for pi in range(len(ps)):
-    p = ps[pi]
-    meanErrors_p[pi, :] = np.mean( dataNystrom[p][str(ls[2])]["Errors Approx Ranks"], axis = 0 )
-    stDevErrors_p[pi, :] = np.sqrt(np.var( dataNystrom[p][str(ls[2])]["Errors Approx Ranks"], axis = 0 ))
-
-# For a fix l we plot the approximation rank vs mean error
-plt.figure()
-for pi in range(len(ps)):
-    p = ps[pi]
-    plt.loglog( ranks_p, meanErrors_p[pi, :], c = colorsPerPi[pi], 
-                 marker = "*", label = "p = " + str(p) )
-plt.title("Rank k approximation using Nystrom, l = " + str(ls[2]))
-plt.xlabel("Approximation rank")
-plt.ylabel("Relative l2 error")
-plt.legend()
-plt.ylim(minErr, 1.1*maxErr)
-plt.savefig(pathPlots + matName + "_MeanErrorsApproxRankDifferent_p_l"+str(ls[2]))
-
-# For a fix l we plot the approximation rank vs all errors
-plt.figure()
-for pi in range(len(ps)):
-    p = ps[pi]
-    rks = dataNystrom[p][str(ls[2])]["Ranks"]
-    # Plot the mean
-    plt.loglog( rks, meanErrors_p[pi, :], c = colorsPerPi[pi], 
-                 marker = "*", label = "p = " + str(p) )
-    # Plot the variance transparent
-    plt.fill_between( rks, meanErrors_p[pi, :] - 2*stDevErrors_p[pi, :], 
-                     meanErrors_p[pi, :] + 2*stDevErrors_p[pi, :], 
-                     facecolor = colorsPerPi[pi], alpha = 0.25,
-                     edgecolor = colorsPerPi[pi], linewidth = 0)
-plt.title("Rank k approximation using Nystrom, l = " + str(ls[2]))
-plt.xlabel("Approximation rank")
-plt.ylabel("Relative l2 error")
-plt.legend()
-plt.ylim(minErr, 1.1*maxErr)
-plt.savefig(pathPlots + matName + "_ErrorsApproxRankDifferent_p_l"+str(ls[2]))

@@ -4,14 +4,17 @@
 import numpy as np
 from numpy.linalg import svd, qr, norm
 import scipy
+from scipy import fft
+from scipy.sparse import csc_matrix
+from scipy import io
 from scripts.gen_mnist import createMNISTMatrix
 from scripts.gen_YPMSD import createYPMSDMatrix, read_data
 from scripts.gen_YPMSD import read_data as read_data_YPMSD
 from scripts.gen_mnist import read_data as read_data_MNIST
-from math import sqrt
-import mat73
-import imageio
-
+from math import sqrt, ceil
+import h5py
+# import mat73
+# import imageio
 def createTestMatrices(m,n, tests = "all", mode = "orth"):
     '''
     Function to create a set of test matrices with specified dimensions mxn.
@@ -25,21 +28,33 @@ def createTestMatrices(m,n, tests = "all", mode = "orth"):
          :param mode string: if the test matrices should be orthogonal or not
     '''
     if type(tests) == str:
-        tests = [1,  2,  3,  4,  5,  6,  7,  8,  9, 10,
-                 11, 12, 13, 14, 15, 16, 17,
-                 31, 32, 33, 34, 35, 36, 37, 38, 39]
+        if mode == 'orth':
+            tests = [1,  2,  3,  4,  5,  6,  7,  8,  9, 10,
+                    11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+                    31, 32, 33, 34, 35, 36, 37, 38, 39, 40]
+        else:
+            tests = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+                     11]
     if mode == "orth":
         pref = "V"
     else:
         pref = "A"
     listMat = []
     listDes = []
+    if len(tests) == 1:
+        # We only need to generate one matrix, don't output lists
+        func_name = "create_" + pref + str(tests[0])
+        V, dec = globals()[func_name](m,n)
+        return V, dec, tests[0]
     for i in range(len(tests)):
         func_name = "create_" + pref + str(tests[i])
         V, dec = globals()[func_name](m,n)
         listMat += [V]
         listDes += [dec]
-    return listMat, listDes
+    return listMat, listDes, tests
+
+# Matrices starting with V are orthogonal matrices, matrices
+# starting with A are not
 
 def create_V1(m,n):
     '''
@@ -51,6 +66,7 @@ def create_V1(m,n):
     V1 = np.zeros((m,n))
     ind = np.arange(0, m, int(m/n))
     V1[ind, :] = E1
+    V1 = np.ascontiguousarray(V1)
     return V1, "Rows of identity matrix scattered evenly"
 
 def create_V2(m,n, seed = 123):
@@ -60,6 +76,7 @@ def create_V2(m,n, seed = 123):
     np.random.seed(seed)
     G = np.random.normal(size = (m,n))
     V2, _, _ = svd(G, full_matrices=False)
+    V2 = np.ascontiguousarray(V2)
     return V2, "U from svd of a Gaussian matrix"
 
 def create_V3(m,n):
@@ -67,8 +84,8 @@ def create_V3(m,n):
     Test matrix 3: first columns of the mxm discret cosine transform 
     matrix (DCT)
     '''
-    D = scipy.fft.dct(np.eye(m), axis = 0, norm='ortho')
-    V3 = D[:, 0:n]
+    D = fft.dct(np.eye(m,n), axis = 0, norm='ortho')
+    V3 = np.ascontiguousarray(D)
     return V3, "First columns of a DCT"
 
 def create_V4(m,n):
@@ -77,9 +94,10 @@ def create_V4(m,n):
     a zero matrix. There is a row of the DCT every m/n rows.
     '''
     ind = np.arange(0, m, int(m/n))
-    E2 = scipy.fft.dct(np.eye(n), axis = 0, norm='ortho')
+    E2 = fft.dct(np.eye(n), axis = 0, norm='ortho')
     V4 = np.zeros((m,n))
     V4[ind, :] = E2
+    V4 = np.ascontiguousarray(V4)
     return V4, "Rows of the DCT scattered evenly"
 
 def create_V5(m,n):
@@ -103,6 +121,7 @@ def create_V6(m,n, seed = 1997):
     ind = np.random.choice(np.arange(m), size = n, replace = False)
     V6 = np.zeros((m,n))
     V6[ind, :] = E1
+    V6 = np.ascontiguousarray(V6)
     return V6, "Rows of nxn identity scattered at random"
 
 def create_V7(m,n):
@@ -119,6 +138,7 @@ def create_V7(m,n):
     for i in range(space):
         V7[i*n:(i+1)*n, :] = weights[i]*A
     V7, _, _ = svd(V7, full_matrices=False)
+    V7 = np.ascontiguousarray(V7)
     return V7, "Scaled blocks of MNIST data set"
 
 def create_V8(m,n, seed = 1998):
@@ -139,6 +159,7 @@ def create_V8(m,n, seed = 1998):
     np.random.seed(seed)
     ind = np.random.choice(np.arange(m), size = m, replace = False)
     V8[ind, :] = V8
+    V8 = np.ascontiguousarray(V8)
     return V8, "Blocks of MNIST scattered at random"
 
 def create_V9(m,n):
@@ -149,6 +170,7 @@ def create_V9(m,n):
     x, _ = np.polynomial.legendre.leggauss(m)
     Vand = np.vander(x, N = n)
     V9, _, _ = svd(Vand, full_matrices=False)
+    V9 = np.ascontiguousarray(V9)
     return V9, "Vandermonde Legendre nodes"
 
 def create_V10(m,n):
@@ -162,6 +184,7 @@ def create_V10(m,n):
     for i in range(n):
         V10[:, i] = scipy.special.eval_legendre(i, x)
     V10, _, _ = svd(V10, full_matrices=False)
+    V10 = np.ascontiguousarray(V10)
     return V10, "Legendre polynomials evaluation"
 
 def create_V11(m,n):
@@ -183,6 +206,7 @@ def create_V11(m,n):
     for i in range(int(m/(2*n))):
         V11[i*2*n:(i+1)*2*n, :] = V11_2block
     V11 = 1/(norm(V11[:, 0]))*V11
+    V11 = np.ascontiguousarray(V11)
     return V11, "Legendre evaluation by blocks"
 
 def create_V12(m,n):
@@ -194,6 +218,7 @@ def create_V12(m,n):
     V12 = np.zeros((m,n))
     for i in range(sh):
         V12[i*n:(i+1)*n, :] = A
+    V12 = np.ascontiguousarray(V12)
     return V12, "Block diagonals"
 
 def create_V13(m,n):
@@ -206,13 +231,14 @@ def create_V13(m,n):
     B = np.zeros((2*n, n))
     V13 = np.zeros((m,n))
     for i in range(0, sh, 2):
-        AA = scipy.fft.dct(np.eye(2*n - 100), axis = 0, norm = 'ortho')
-        BB = scipy.fft.dst(np.eye(2*n - 100), axis = 0, norm = 'ortho')
+        AA = fft.dct(np.eye(2*n - 100), axis = 0, norm = 'ortho')
+        BB = fft.dst(np.eye(2*n - 100), axis = 0, norm = 'ortho')
         A[0:(2*n - 100), :] = AA[:, 0:n]
         B[0:(2*n - 100), :] = BB[:, 0:n]
         V13[i*2*n:(i+1)*2*n, :] = 1/sqrt(2)*A
         V13[(i+1)*2*n:(i+2)*2*n, :] = 1/sqrt(2)*B
     V13 = 1/sqrt(sh/2)*V13
+    V13 = np.ascontiguousarray(V13)
     return V13, "Blocks of periodic orthogonal, periodic zero leverage scores"
 
 def create_V14(m,n, rep = 2):
@@ -224,6 +250,7 @@ def create_V14(m,n, rep = 2):
     step = m//n
     for i in range(n):
         V14[i*step:(i*step + rep), i] = 1/sqrt(rep)
+    V14 = np.copy(V14)
     return V14, "Repeated " + str(rep) + " rows identity scattered in m//n blocks"
 
 def create_V15(m,n):
@@ -287,41 +314,45 @@ def create_V20(m,n, p = 4, q = 1, seed = 19):
     A = np.zeros((m,n))
     for i in range(p):
         A[i*(m//p):(i+1)*(m//p), :] = U@Sigma@V[i*(n//p):(i+1)*(n//p), :]
+    A = np.copy(A)
     return A, "aligned right singular vectors, pairwise orthogonal right singular vectors"
 
 
 
-def create_V31(m,n):
-    '''
-    Test matrix 31: left singular matrix from k49_norm_10NN from suitesparse.
-    '''
-    mat_suitsparse = mat73.loadmat("./data/testMatrices/k49_norm_10NN.mat")
-    A = mat_suitsparse['Problem']['A'].toarray()
-    V31, _, _ = svd( A[0:m, 0:n], full_matrices = False  ) # Get the submatrix of the dimensions we want
-    V31 = V31[:, 0:n]
-    return V31, "k49_norm_10NN"
+# def create_V31(m,n):
+#     '''
+#     Test matrix 31: left singular matrix from k49_norm_10NN from suitesparse.
+#     '''
+#     mat_suitsparse = mat73.loadmat("./data/testMatrices/k49_norm_10NN.mat")
+#     A = mat_suitsparse['Problem']['A'].toarray()
+#     V31, _, _ = svd( A[0:m, 0:n], full_matrices = False  ) # Get the submatrix of the dimensions we want
+#     V31 = V31[:, 0:n]
+#     V31 = np.ascontiguousarray(V31)
+#     return V31, "k49_norm_10NN"
 
-def create_V32(m,n):
-    '''
-    Test matrix 32: left singular matrix from Goodwin_071 from suitesparse.
-    Finite element discretization of the Navier-Stokes and similar
-    transport equations on various geometries from Ralph Goodwin.
-    '''
-    mat_suitsparse = mat73.loadmat("./data/testMatrices/Goodwin_071.mat")
-    A = mat_suitsparse['Problem']['A'].toarray()
-    V32, _, _ = svd(A[0:m, 0:n], full_matrices = False ) # Get the submatrix of the dimensions we want
-    V32 = V32[:, 0:n]
-    return V32, "Goodwin_071"
+# def create_V32(m,n):
+#     '''
+#     Test matrix 32: left singular matrix from Goodwin_071 from suitesparse.
+#     Finite element discretization of the Navier-Stokes and similar
+#     transport equations on various geometries from Ralph Goodwin.
+#     '''
+#     mat_suitsparse = mat73.loadmat("./data/testMatrices/Goodwin_071.mat")
+#     A = mat_suitsparse['Problem']['A'].toarray()
+#     V32, _, _ = svd(A[0:m, 0:n], full_matrices = False ) # Get the submatrix of the dimensions we want
+#     V32 = V32[:, 0:n]
+#     V32 = np.ascontiguousarray(V32)
+#     return V32, "Goodwin_071"
 
-def create_V33(m,n):
-    '''
-    Test matrix 33: left singular matrix from windtunnel_evap3d from suitesparse.
-    '''
-    mat_suitsparse = mat73.loadmat("./data/testMatrices/windtunnel_evap3d.mat")
-    A = mat_suitsparse['Problem']['A'].toarray()
-    V33, _, _ = svd( A[0:m, 0:n], full_matrices = False ) # Get the submatrix of the dimensions we want
-    V33 = V33[:, 0:n]
-    return V33, "windtunnel_evap3d"
+# def create_V33(m,n):
+#     '''
+#     Test matrix 33: left singular matrix from windtunnel_evap3d from suitesparse.
+#     '''
+#     mat_suitsparse = mat73.loadmat("./data/testMatrices/windtunnel_evap3d.mat")
+#     A = mat_suitsparse['Problem']['A'].toarray()
+#     V33, _, _ = svd( A[0:m, 0:n], full_matrices = False ) # Get the submatrix of the dimensions we want
+#     V33 = V33[:, 0:n]
+#     V33 = np.ascontiguousarray(V33)
+#     return V33, "windtunnel_evap3d"
 
 def create_V34(m,n):
     '''
@@ -333,73 +364,101 @@ def create_V34(m,n):
          N = int(np.ceil(3*k))
          h = 1/N # Grid spacing
          L = 1.5 # A little bigger than sqrt(d)
+    Max size: 2**16, 2**12
     '''
     A = np.loadtxt( './data/testMatrices/VG_mat1.csv', delimiter=",", dtype=complex)
     A = np.real(A)
+    mA, nA = A.shape
+    if( mA < m ):
+        A = np.reshape( A, shape = (ceil(m/mA)*mA, -1) )
     V34, _, _ = svd( A[0:m, 0:n] ) # Get the submatrix of the dimensions we want
     V34 = V34[:, 0:n]
+    V34 = np.ascontiguousarray(V34)
     return V34, "Vico-Greengard"
 
-def create_V35(m,n):
-    '''
-    Test matrix 35: picture. Problem when m,n = 16384, 512
-    '''
-    img = imageio.imread('./data/testMatrices/imageCDMX.jpg')
-    Af = np.array(img)
-    l = Af.shape[0]
-    A = np.zeros((3*l, Af.shape[1]))
-    A[0:l, :] = Af[:, :, 0]
-    A[l:2*l, :] = Af[:, :, 1]
-    A[-l:, :] = Af[:, :, 2]
-    V35, _, _ = svd( A[0:m, 0:n], full_matrices = False)
-    V35 = V35[:, 0:n]
-    return V35, "image"
+# def create_V35(m,n):
+#     '''
+#     Test matrix 35: picture. Problem when m,n = 16384, 512
+#     '''
+#     img = imageio.imread('./data/testMatrices/imageCDMX.jpg')
+#     Af = np.array(img)
+#     l = Af.shape[0]
+#     A = np.zeros((3*l, Af.shape[1]))
+#     A[0:l, :] = Af[:, :, 0]
+#     A[l:2*l, :] = Af[:, :, 1]
+#     A[-l:, :] = Af[:, :, 2]
+#     V35, _, _ = svd( A[0:m, 0:n], full_matrices = False)
+#     V35 = V35[:, 0:n]
+#     V35 = np.ascontiguousarray(V35)
+#     return V35, "image"
 
 def create_V36(m,n):
     '''
     Test matrix 36: 3Dspectralwave2 from suitesparse
     '''
-    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/3Dspectralwave2.mat")
-    A = mat_suitsparse['Problem']
-    A = np.real( A[0][0][2].toarray() )
-    V36, _, _ = svd( A[0:m, 0:n], full_matrices = False ) # Get the submatrix of the dimensions we want
+    filename = './data/testMatrices/3Dspectralwave2_raw.mat'
+    with h5py.File(filename, 'r') as f:
+        A_group = f['A']
+        data = np.array(A_group['data'])
+        data = np.array( [d[0] for d in data])
+        ir = np.array(A_group['ir']).astype(np.int32)
+        jc = np.array(A_group['jc']).astype(np.int32)
+        A_sparse = csc_matrix((data, ir, jc), dtype = np.float64, shape=(292008, 292008))
+        A = A_sparse[0:m, 0:n].toarray()
+    V36, _, _ = svd( A, full_matrices = False ) # Get the submatrix of the dimensions we want
     V36 = V36[:, 0:n]
+    V36 = np.ascontiguousarray(V36)
     return V36, "3Dspectralwave2"
 
 def create_V37(m,n):
     '''
     Test matrix 37: cage13 from suitesparse
     '''
-    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/cage13.mat")
-    A = mat_suitsparse['Problem']
-    A = np.real( A[0][0][1].toarray() )
-    V37, _, _ = svd( A[0:m, 0:n], full_matrices = False ) # Get the submatrix of the dimensions we want
+    filename = './data/testMatrices/cage13_raw.mat'
+    with h5py.File(filename, 'r') as f:
+        A_group = f['A']
+        data = np.array(A_group['data'])
+        ir = np.array(A_group['ir']).astype(np.int32)
+        jc = np.array(A_group['jc']).astype(np.int32)
+        A_sparse = csc_matrix((data, ir, jc), dtype = np.float64, shape=(445315, 445315))
+        A = A_sparse[0:m, 0:n].toarray()
+    V37, _, _ = svd( A, full_matrices = False ) # Get the submatrix of the dimensions we want
     V37 = V37[:, 0:n]
+    V37 = np.ascontiguousarray(V37)
     return V37, "cage13"
 
 def create_V38(m,n):
     ''''
     Test matrix 38: nd6k from suitesparse
     '''
-    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/nd6k.mat")
-    A = mat_suitsparse['Problem']
-    A = A[0][0][0].toarray()
+    filename = "./data/testMatrices/nd6k_raw.mat"
+    with h5py.File(filename, 'r') as f:
+        A_group = f['A']
+        data = np.array(A_group['data'])
+        ir = np.array(A_group['ir']).astype(np.int32)
+        jc = np.array(A_group['jc']).astype(np.int32)
+        A_sparse = csc_matrix((data, ir, jc), dtype = np.float64, shape=(18000, 18000))
+        A = A_sparse[0:min(m, 18000), 0:max(n, 18000)].toarray()
+    A = A.reshape((ceil(m/18000)*18000, -1))
     V38, _, _ = svd(A[0:m, 0:n])
     V38 = V38[:, 2*n:3*n]
+    V38 = np.ascontiguousarray(V38)
     return V38, "nd6k"
     
 def create_V39(m,n):
     '''
     Test matrix 39: parts of DNVS/m_t1 in blocks
     '''
-    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/m_t1.mat")
-    A = mat_suitsparse['Problem']
-    A = A[0][0][2].toarray()
-    sp = int(m/n)
-    A39 = np.zeros((m,n))
-    for i in range(sp):
-        A39[i*n:(i+1)*n, :] = A[i*n:(i+1)*n, i*n:(i+1)*n]
-    V39, _ = qr(A39, mode = 'reduced')
+    filename = "./data/testMatrices/m_t1_raw.mat"
+    with h5py.File(filename, 'r') as f:
+        A_group = f['A']
+        data = np.array(A_group['data'])
+        ir = np.array(A_group['ir']).astype(np.int32)
+        jc = np.array(A_group['jc']).astype(np.int32)
+        A_sparse = csc_matrix((data, ir, jc), dtype = np.float64, shape=(97578, 97578))
+        A = A_sparse[0:m, 0:n].toarray()
+    V39, _ = qr(A, mode = 'reduced')
+    V39 = np.ascontiguousarray(V39)
     return V39, "DNVS/m_t1"
 
 def create_V40(m,n):
@@ -409,14 +468,18 @@ def create_V40(m,n):
     m = n # Because we need a square matrix
     A = createMNISTMatrix(m)
     V40, _, _  = svd(A)
-    return V40
+    return V40, "Left singular vectors from MNIST"
 
-def create_A1(m, n):
+
+
+
+
+def create_A1(m, n, c = 100):
     '''
     Just the MNIST data set. This is a square matrix
     '''
     m = min(m,n)
-    A = createMNISTMatrix(m)
+    A = createMNISTMatrix(m, c)
     return A, "MNIST full"
 
 def create_A2(m, n, c = 8**10):
@@ -533,3 +596,51 @@ def create_A11(m,n, a = 0.2, b = 2.0):
     A = np.sqrt(A)
     return A, "sum sqrt"
 
+def create_A12(m,n, p = 1.2, r = 10):
+    '''
+    Diagonal matrix with polynomial decay
+    '''
+    A = np.zeros((m,n))
+    diag = r*[1.0] # First r elements are 1
+    diag += [ i**(-p) for i in range(r+1, n+1) ]
+    np.fill_diagonal(A, diag)
+    return A, "Polynomial decay diagonal matrix"
+
+
+def create_A13(m,n, p = 1.2, r = 10):
+    '''
+    Diagonal matrix with exponential decay
+    '''
+    A = np.zeros((m,n))
+    diag = r*[1.0] # First r elements are 1
+    diag += [ 10**(-i*p) for i in range(r+1, n+1) ]
+    np.fill_diagonal(A, diag)
+    return A, "Exponential decay diagonal matrix"
+
+def create_A14(m, n, p = 0.5, r = 250, procs = 64):
+    '''
+    Diagonal matrix with polynomial decay. The diagonal
+    entries as scattered evenly for the amount of processors.
+    '''
+    A = np.zeros((m,n))
+    diag2 = r*[25.0] # First r elements are 1
+    diag2 += [ 25*(i - r)**(-p) for i in range(r+1, n+1) ]
+    diag = n*[0]
+    for k in range(procs):
+        diag[k*(m//procs):(k+1)*(m//procs) ] = [diag2[i] for i in range(k, n, procs)]
+    np.fill_diagonal(A, diag)
+    return A, "Scattered polynomial decay diagonal matrix"
+
+def create_A15(m, n, p = 1.2, r = 250, procs = 2):
+    '''
+    Diagonal matrix with exponential decay. The diagonal
+    entries as scattered evenly for the amount of processors.
+    '''
+    A = np.zeros((m,n))
+    diag2 = r*[1.0] # First r elements are 1
+    diag2 += [ 10**(-i*p) for i in range(r+1, n+1) ]
+    diag = n*[0]
+    for k in range(procs):
+        diag[k*(m//procs):(k+1)*(m//procs) ] = [diag2[i] for i in range(k, n, procs)]
+    np.fill_diagonal(A, diag)
+    return A, "Scattered exponential decay diagonal matrix"

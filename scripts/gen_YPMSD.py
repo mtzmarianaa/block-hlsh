@@ -46,6 +46,27 @@ def read_data(filename, nrows = None, size=90, save=False):
         np.savetxt('./data/labelsYPMSD.csv', data, delimiter=',', fmt='%10.f')
     return data, labels
 
+def create_rbf_kernel_matrix(data, num_samples, c=100):
+    X = data[:num_samples, :]
+    gamma = 1/(c**2)
+    X_norm = np.sum(X ** 2, axis = -1)
+    K = np.exp(-gamma * (X_norm[:,None] + X_norm[None,:] - 2 * np.dot(X, X.T)))
+    return K.astype(np.float32)
+
+## optimzied version that uses numexpr
+def create_rbf_kernel_matrix_opt(data, num_samples, c=100):
+    import numexpr as ne
+    from scipy.linalg.blas import sgemm, dgemm
+    X = data[:num_samples, :]
+    gamma = 1/(c**2)
+    X_norm = -gamma*np.einsum('ij,ij->i',X,X)
+    res =  ne.evaluate('exp(A + B + C)', {\
+        'A' : X_norm[:,None],\
+        'B' : X_norm[None,:],\
+        'C' : sgemm(alpha=2.0*gamma, a=X, b=X, trans_b=True),\
+        'g' : gamma
+    })
+    return res.astype(np.float32)
 
 def build_A(filename = None, data = None, c=7**10, save = False):
     '''
@@ -61,14 +82,17 @@ def build_A(filename = None, data = None, c=7**10, save = False):
     :param save: true or false, weather to save the transformation to disc or not
 
     '''
-    assert( filename is not None or data is not None)
+    if( filename is None or data is None ):
+        raise ValueError("File name or data need to be provided")
     if( data is None ):
         print("Starting to read formatted data from disc")
         data = pd.read_csv(filename, delimiter=",", dtype=float).values
     print("Data size: ", data.shape)
-    data_norm = np.sum(data ** 2, axis=-1)
-    A = np.exp(-(1/c) * (data_norm[:, None] +
-               data_norm[None, :] - 2 * np.dot(data, data.T)) )
+    try:
+        # With numex
+        A = create_rbf_kernel_matrix_opt(data, data.shape[0], c = c)
+    except:
+        A = create_rbf_kernel_matrix(data, data.shape[0], c = c)
     if save:
         A.tofile('./data/A_YPMSD.csv', sep=',', format='%10.f')
     return A

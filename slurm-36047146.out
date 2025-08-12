@@ -1,0 +1,408 @@
+Traceback (most recent call last):
+Data unprocessed, formatting and building
+Starting to format data
+Data size:  (4096, 784)
+jax is not available, falling back to numpy svd
+jax is not available, falling back to numpy svd
+jax is not available, falling back to numpy svd
+jax is not available, falling back to numpy svd
+jax is not available, falling back to numpy svd
+jax is not available, falling back to numpy svd
+jax is not available, falling back to numpy svd
+jax is not available, falling back to numpy svd
+jax is not available, falling back to numpy svd
+jax is not available, falling back to numpy svd
+jax is not available, falling back to numpy svd
+jax is not available, falling back to numpy svd
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+Traceback (most recent call last):
+  File "/home/mmartine/block-hlsh/tests/nystrom_test.py", line 107, in <module>
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    memorized_decompositions = run_nystrom(A, ls[i2], k = ranks,
+  File "/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py", line 202, in run_nystrom
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+    Q, R = run_tsqr(C_j, col_comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
+UnboundLocalError: local variable 'C_j' referenced before assignment
+UnboundLocalError: local variable 'C_j' referenced before assignment
+srun: error: jst140: tasks 2,5-8,10,12-16,18-24,26-29,42-44,46-47,49,51,53,55-63: Exited with exit code 1
+srun: Terminating StepId=36047146.0
+slurmstepd: error: *** STEP 36047146.0 ON jst140 CANCELLED AT 2025-06-17T14:59:10 ***
+srun: error: jst140: task 9: Exited with exit code 1
+srun: error: jst140: tasks 25,34,39,45,48,52,54: Terminated
+srun: error: jst140: tasks 11,17,32,36-37,40: Terminated
+srun: error: jst140: tasks 30,33,35,38,41,50: Terminated
+srun: error: jst140: tasks 0-1,3-4,31: Terminated
+srun: Force Terminated StepId=36047146.0

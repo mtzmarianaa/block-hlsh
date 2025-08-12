@@ -19,113 +19,146 @@ sys.path.append(SOURCE_PATH)
 sys.path.append(SCRIPTS_PATH)
 
 import numpy as np
-import time
-from numpy.linalg import norm
-from tests.createTestMatrices import createTestMatrices
-import os
+from tests.createTestMatrices import *
 import json
-from src.block_hlsh.hlsh import *
+from src.block_hlsh.nystrom import run_nystrom
 from mpi4py import MPI
-from src.block_hlsh.nystrom import *
 from src.block_hlsh.utils import blockPrint
 
 
-outName = "Nystrom_YPMSD_7**10_8192"
+fName = "./data/Nystrom/nystrom_polynomial_14_1d_loc.json"
+test = '1'
 verbose = True
 comm = MPI.COMM_WORLD
 rank = comm.Get_rank()
 size = comm.Get_size()
-m, n = (2**11)*4, (2**11)*4
-r = m//size
-l = n//8
-ls = [n//64, n//32, n//16, n//8]
-s = 20
-nExp = 5 # Number experiments to do per random matrix, each time we generate a new random matrix (different seed)
-tests = [2]
-nTests = len(tests)
-tNorm = 2
+n = 2**14 # Size of the matrix to test, 2^13 = 8192
+ls = [2**9]
+ss = [1]
+ranks = [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000]
+rotLevels = [0, 10, 200, 500, 1000] # Rotation levels to consider
+compute_gaussian = False # Just for first experiment
+nExp = 1 # Number experiments to do per random matrix, each time we generate a new random matrix (different seed)
+
+flag_p = False
+p_string = 'p' + str(size)
 
 if not verbose:
     blockPrint()
 
-listMat, listDes = nTests*[0], nTests*[0]
-I = None
+####### SET UP DICTIONARY
+data = {}
 if rank == 0:
-    listMat, listDes = createTestMatrices(m,n, tests, mode = "gen")
-    normA = norm(listMat[0], tNorm)
+    print("Testing polynomial diagonal for size: ", size, " on matrix size: ", n)
+    if os.path.exists(fName):
+        # Means we already have 'some' results
+        with open(fName, 'r') as f:
+            data = json.load(f)
+        f.close()
+        if(int(test) not in data['tests']):
+            data['tests'] += [int(test)] # We add the one here, we have not calculated anything for this matrix
+        else:
+            # Means that we've done this experiment
+            print("We've done this experiment, appending")
+            dataHere = data[test] # Local subdict
+            # data['ls'] = list(set(data['ls'] + ls)).sort()
+            # data['ss'] = list(set(data['ss'] + ss)).sort()
+            # data['ranks'] = list(set(data['ranks'] + ranks)).sort()
+            # data['rotLevs'] = list(set(data['rotLevs'] + rotLevels)).sort()
+            if p_string in dataHere.keys():
+                flag_p = True
+                print("We've done this experiment with this p")
+    else:
+        data = {} # Create dictionary
+        data['n'] = n
+        data['ls'] = ls
+        data['ss'] = ss
+        data['ranks'] = ranks
+        data['tests'] = [ int(test) ]
+        data['rotLevs'] = rotLevels
+        data[test] = {}
+
+
+A = np.zeros((n, n))
+desc = ''
+if rank == 0:
+    A, desc = create_A14(n, n, procs = size, r = n//(2**6), p = 1.5) # Generate the rbf transformed MNIST data set
+    data[test]['description'] = desc
+    print("Starting with Gaussian Nystrom")
+
+# Start with Gaussian, set compute_gaussian to false if not needed or already calculated
+if compute_gaussian:
+    if rank == 0:
+        svd_errors = np.zeros((2, len(ls), len(ss), len(ranks) ))
+        gaussian_errors = np.zeros( (nExp, 2, len(ls), len(ss), len(ranks) ) )
+    for i2 in range(len(ls)):
+        for i3 in range(len(ss)):
+            for i1 in range(nExp):
+                comm.Barrier()
+                memorized_decompositions = run_nystrom( A, ls[i2], k = ranks,
+                s = ss[i3], sketching = 'gaussian', test_mode = True )
+                if rank == 0:
+                    gaussian_errors[i1, 0, i2, i3, :] = memorized_decompositions["A_rank_k_spectral_error"]
+                    gaussian_errors[i1, 1, i2, i3, :] = memorized_decompositions["A_rank_k_nuclear_error"]
+    if rank == 0:
+        # JSON friendly format
+        data[test]['svd_errors'] = svd_errors.tolist()
+        data[test]['gaussian'] = gaussian_errors.tolist()
+
+##### NOW WITH THE BLOCK STRUCTURES
+if rank == 0 and not flag_p:
+    print("Finished with Gaussian Nystrom, starting with 1D Nystrom")
+    data[test][p_string] = {}
 
 comm.Barrier()
 
-#################
-### Initialize what we're going to save to plot later
-if rank == 0:
-    dataNystromHere = {}
-    dataNystromHere["ls"] = ls
-    times = np.empty((nExp, ))
-    totalTime = 0
+flag = False
+computeDeterministicErrors = False
 
-
-#####################################
-####### TEST 1: For each l, increase the approximation rank, run this nExp times
-#######         in this case s is fixed
-
-for li in range(len(ls)):
-    l = ls[li]
-    print("\nl = ", l)
-    timeThisL = 0
+for i0 in range(len(rotLevels)):
+    rotLevel = rotLevels[i0]
     if rank == 0:
-        dataNystromHere[str(l)] = {}
-        ranks = 50*np.arange(1, l//50+1)
-        dataNystromHere[str(l)]["Ranks"] = ranks.tolist()
-        ErrorsApproxRanks = np.empty((nExp, l//50))
-        condThisL = np.empty((nExp, l//50))
-    for k in range(nExp):
-        A = listMat[0]
-        r = int(m/size)
-        start = time.time()
-        Q, U_t, Sigma = rand_nystrom_svdTesting(A = A, m = m, n = n, l = l, comm = comm, 
-                                                s = s, seedLocal = 166297 + 2*k)
-        end = time.time()
-        if rank == 0:
-            U = Q@U_t
-            print("Error rand Nystrom full: ", norm(A - U@Sigma@(U.T), tNorm )/normA )
-            print("Time taken: ", end - start)
-            timeThisL += end - start
-            for i in range(l//50):
-                Uk = Q@U_t[:, 0:(i+1)*50]
-                Sigma_k = Sigma[0:(i+1)*50, 0:(i+1)*50]
-                ErrR = norm(A - Uk@Sigma_k@(Uk.T), tNorm )/normA
-                ErrorsApproxRanks[k, i] = ErrR
-                condThisL[k, i] = Sigma_k[0,0]/Sigma_k[-1,-1]
-                print("Error rank " + str((i+1)*50), ErrR  )
-        comm.Barrier()
-    # Save into the directory
+        errors_here = np.zeros( (nExp, 2, len(ls), len(ss), len(ranks) ) )
+        if flag_p and 'rL' + str(rotLevel) in data[test][p_string].keys():
+            flag = True
+    comm.bcast(flag, root = 0)
+    if flag:
+        print("Already done this experiment with p = ", size, " and rotLevel = ", rotLevel)
+        break
+    for i1 in range(nExp):
+        for i2 in range(len(ls)):
+            for i3 in range(len(ss)):
+                if rank == 0:
+                    print("\nNystrom for l = ", ls[i2], " s = ", ss[i3], " and rotLevel = ", rotLevel, " for experiment = ", i1)
+                comm.Barrier()
+                if i1 == (nExp - 1) and i2 == (len(ls) - 1) and i3 == ( len(ss) - 1 ):
+                    computeDeterministicErrors = True
+                else:
+                    memorized_decompositions = []
+                memorized_decompositions = run_nystrom(A, ls[i2], k = ranks, s = ss[i3], 
+                                                        sketching = 'bhlsh', test_mode = True,
+                                                        rotLevel = rotLevel,
+                                                        seedLocal = 166297, 
+                                                        seedGlobal = 257, 
+                                                        computeDeterministicErrors = computeDeterministicErrors)
+                if rank == 0:
+                    errors_here[i1, 0, i2, i3, :] = memorized_decompositions["A_rank_k_spectral_error"]
+                    errors_here[i1, 1, i2, i3, :] = memorized_decompositions["A_rank_k_nuclear_error"]
     if rank == 0:
-        dataNystromHere[str(l)]["Average time"] = timeThisL/nExp
-        dataNystromHere[str(l)]["Errors Approx Ranks"] = ErrorsApproxRanks.tolist()
-        dataNystromHere[str(l)]["Average condition"] = np.mean(condThisL, axis = 0).tolist()
-
-
-#####################################
-#####################################
-#####################################
-##### SAVE TO DISC
+        # JSON friedly format
+        data[test][p_string ]['rL' + str(rotLevel) ] = errors_here.tolist()
+        if 'svd_errors' not in data[test].keys():
+            # Means that we don't have the best k rank approximation saved, we save it
+            svd_errors = np.zeros( (2, len(ranks) ) )
+            svd_errors[0, :] = memorized_decompositions["A_best_rank_k_spectral_error"]
+            svd_errors[1, :] = memorized_decompositions["A_best_rank_k_nuclear_error"]
+            data[test]['svd_errors'] = svd_errors.tolist()
+                
 
 if rank == 0:
-    # See if we have run this experiment but with different processors
-    filePathOut = "./data/Nystrom/" + outName + ".json"
-    if os.path.isfile(filePathOut):
-        with open(filePathOut, 'r') as f:
-            dataNystrom = json.load(f)
-        f.close()
-        if str(size) in dataNystrom:
-            del dataNystrom[str(size)] # Delete the past experiment ran with this amount of procs
-    else:
-        # We have not run this experiment with this many processors
-        dataNystrom = {}
-        dataNystrom["Matrix name"] = "YPMSD"
-        dataNystrom["tNorm"] = tNorm
-    dataNystrom[str(size)] = dataNystromHere #Put
-    with open(filePathOut, 'w') as f:
-        json.dump(dataNystrom, f, indent = 4)
+    # Save the json file
+    with open(fName, 'w') as f:
+        json.dump(data, f)
     f.close()
+
+MPI.Finalize()

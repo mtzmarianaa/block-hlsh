@@ -4,6 +4,7 @@ from numpy.random import seed, random
 from math import sqrt
 from numpy.fft import fft
 from utils import fwht_mat
+from random import sample, seed
 
 
 # Different subblocks of the LSH class of preconditioners
@@ -14,10 +15,11 @@ def randHadamard(Ai: np.array, seedLocal: int = 166297, rotLevel = 3):
     '''
     Randomized Hadamard transform performed on the (sub)matrix Ai.
     This matrix is defined as:
-        C = H*D*Ai               rotation level = 0
-        C = H*R1*D*Ai            rotation level = 1
-        C = H*G*R1*D*Ai          rotation level = 2
-        C = H*R2*G*R1*D*Ai       rotation level = 3
+        C = H*D*Ai                        rotation level = 0
+        C = H*G1*R1*D*Ai                  rotation level = 1
+        C = H*G2*R2*G*R1*D*Ai             rotation level = 2
+        C = H*G3*R3*G2*R2*G*R1*D*Ai       rotation level = 3
+        C = H*G4*R4*G3*R3*G2*R2*G*R1*D*Ai rotation level = 4
     In this definition H is an rxr scaled Hadamard matrix, D is a 
     diagonal Rademacher matrix, and Ai is the (sub)matrix to which the
     transform is going to be applied to.
@@ -26,15 +28,15 @@ def randHadamard(Ai: np.array, seedLocal: int = 166297, rotLevel = 3):
     '''
     r = Ai.shape[0]
     seed(seedLocal)
-    D = np.array([1/sqrt(r) if random() < 0.5 else -1/sqrt(r) for _ in range(r)])
-    Ai = (D*Ai.T).T
-    if rotLevel >= 1:
-        Ai = mixRows(Ai, seedLocal = seedLocal + 1)
-    if rotLevel >= 2:
-        Ai = randGivens(Ai, seedLocal = seedLocal + 390)
-    if rotLevel >= 3:
-        Ai = mixRows(Ai, seedLocal = seedLocal + 2301)    
-    C = fwht_mat( Ai )
+    D1 = np.array([1/sqrt(r) if random() < 0.5 else -1/sqrt(r) for _ in range(r)])
+    seed(seedLocal )
+    D2 = np.array([1 if random() < 0.5 else -1 for _ in range(r)])  
+    Ai = (Ai.T*D1).T
+    if rotLevel >= 0:
+        for k in range(rotLevel//2):
+            Ai = randGivens(Ai, seedLocal = seedLocal + 1000*k)
+            Ai = mixRows(Ai, seedLocal = seedLocal + 100*k)
+    C = fwht_mat( (D2*Ai.T).T )
     return C
 
 def randHadamardDouble(Ai: np.array, seedLocal: int = 166297, rotLevel = 3):
@@ -135,8 +137,8 @@ def mixRows(Bi: np.array, seedLocal: 112, inplace = False):
         B_i = np.copy(Bi)
     else:
         B_i = Bi
-    np.random.seed(seedLocal)
-    R = np.choice(np.arange(r), size = r, replace = False)
+    seed(seedLocal)
+    R = sample(range(r), r)
     return B_i[R, :]
 
 

@@ -1,0 +1,3 @@
+srun: Job step aborted: Waiting up to 32 seconds for job step to finish.
+slurmstepd: error: *** JOB 36122737 ON jst352 CANCELLED AT 2025-06-20T10:58:39 ***
+slurmstepd: error: *** STEP 36122737.0 ON jst352 CANCELLED AT 2025-06-20T10:58:39 ***

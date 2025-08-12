@@ -1,0 +1,998 @@
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: divide by zero encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in multiply
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: invalid value encountered in matmul
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+We've done this experiment, appending
+We've done this experiment with this p
+Data unprocessed, formatting and building
+Starting to format data
+Data size:  (4096, 784)
+Starting with Gaussian Nystrom
+
+Nystrom for l =  64  s =  1  and rotLevel =  2  for experiment =  0
+At lsh size of A:  (4096, 4096)  r =  64
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.0923241116936174e-05  and spectral norm =  1.0847641608417937e-05
+Nystrom error 2 norm for rank  200  =  3.161438355221649e-06  and spectral norm =  3.1403746167205102e-06
+Nystrom error 2 norm for rank  300  =  1.5029476270758288e-06  and spectral norm =  1.5039381754698083e-06
+Nystrom error 2 norm for rank  400  =  6.90212190299702e-07  and spectral norm =  6.93001778223061e-07
+Nystrom error 2 norm for rank  500  =  2.473340148920936e-07  and spectral norm =  2.49806336212006e-07
+Nystrom error 2 norm for rank  600  =  9.898040644114101e-08  and spectral norm =  9.830733364591368e-08
+Nystrom error 2 norm for rank  700  =  5.217054065805501e-08  and spectral norm =  5.1825972763820935e-08
+Nystrom error 2 norm for rank  800  =  3.359280119238296e-08  and spectral norm =  3.32789040431368e-08
+Nystrom error 2 norm for rank  900  =  2.41249294062367e-08  and spectral norm =  2.3942301976445556e-08
+Nystrom error 2 norm for rank  1000  =  1.8525412534859545e-08  and spectral norm =  1.8394070785389822e-08
+
+
+Overall time:  0.29480552673339844    | Time sketch C  0.2558443546295166    | Time sketch B  0.004591703414916992    | Time eigenvalues  0.013782501220703125    | Time inverse diagonal  0.00017714500427246094    | Time tsqr  0.018111228942871094  | Time eigendecomposition  0.0004911422729492188    | Time matrix multiply for U_hat  0.0018072128295898438 
+
+
+
+
+Nystrom for l =  64  s =  2  and rotLevel =  2  for experiment =  0
+At lsh size of A:  (4096, 4096)  r =  64
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.1374355879714329e-05  and spectral norm =  1.146810687681531e-05
+Nystrom error 2 norm for rank  200  =  3.1670714780885728e-06  and spectral norm =  3.1805623194795933e-06
+Nystrom error 2 norm for rank  300  =  1.4806778323827707e-06  and spectral norm =  1.4742009501253796e-06
+Nystrom error 2 norm for rank  400  =  6.876093382332605e-07  and spectral norm =  6.835342984047388e-07
+Nystrom error 2 norm for rank  500  =  2.5492289721838556e-07  and spectral norm =  2.536285818146044e-07
+Nystrom error 2 norm for rank  600  =  1.0200144326304895e-07  and spectral norm =  1.0150391263105748e-07
+Nystrom error 2 norm for rank  700  =  5.2881453865440294e-08  and spectral norm =  5.2545948619223975e-08
+Nystrom error 2 norm for rank  800  =  3.412438861543697e-08  and spectral norm =  3.3857505980537564e-08
+Nystrom error 2 norm for rank  900  =  2.439412538868472e-08  and spectral norm =  2.4236212349848027e-08
+Nystrom error 2 norm for rank  1000  =  1.8800305619209908e-08  and spectral norm =  1.8683585916471825e-08
+
+
+Overall time:  0.3009023666381836    | Time sketch C  0.2714822292327881    | Time sketch B  0.006911277770996094    | Time eigenvalues  0.0005795955657958984    | Time inverse diagonal  0.00017690658569335938    | Time tsqr  0.01921391487121582  | Time eigendecomposition  0.0007202625274658203    | Time matrix multiply for U_hat  0.0018172264099121094 
+
+
+
+
+Nystrom for l =  64  s =  10  and rotLevel =  2  for experiment =  0
+At lsh size of A:  (4096, 4096)  r =  64
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.1469195480743597e-05  and spectral norm =  1.1639347763820814e-05
+Nystrom error 2 norm for rank  200  =  3.188123833042014e-06  and spectral norm =  3.1714436725431733e-06
+Nystrom error 2 norm for rank  300  =  1.4925817086390133e-06  and spectral norm =  1.4827412227904791e-06
+Nystrom error 2 norm for rank  400  =  6.892908612733778e-07  and spectral norm =  6.835824951281724e-07
+Nystrom error 2 norm for rank  500  =  2.5521658884339943e-07  and spectral norm =  2.5356822585715344e-07
+Nystrom error 2 norm for rank  600  =  1.0046634615050839e-07  and spectral norm =  1.0088558031384223e-07
+Nystrom error 2 norm for rank  700  =  5.298703201113708e-08  and spectral norm =  5.272279795535667e-08
+Nystrom error 2 norm for rank  800  =  3.3899956511924795e-08  and spectral norm =  3.3667450285317044e-08
+Nystrom error 2 norm for rank  900  =  2.4363400513711913e-08  and spectral norm =  2.4204038703467323e-08
+Nystrom error 2 norm for rank  1000  =  1.8706634186922376e-08  and spectral norm =  1.857975983087567e-08
+
+
+Overall time:  0.2998166084289551    | Time sketch C  0.27113842964172363    | Time sketch B  0.0040166378021240234    | Time eigenvalues  0.0005428791046142578    | Time inverse diagonal  0.0001766681671142578    | Time tsqr  0.0215604305267334  | Time eigendecomposition  0.0005803108215332031    | Time matrix multiply for U_hat  0.0018000602722167969 
+
+
+
+
+Nystrom for l =  128  s =  1  and rotLevel =  2  for experiment =  0
+At lsh size of A:  (4096, 4096)  r =  64
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.0020135495249019e-05  and spectral norm =  1.0024004775567915e-05
+Nystrom error 2 norm for rank  200  =  2.8229159421453993e-06  and spectral norm =  2.8034840132956813e-06
+Nystrom error 2 norm for rank  300  =  1.3250462170766745e-06  and spectral norm =  1.32093756659646e-06
+Nystrom error 2 norm for rank  400  =  5.590603782070602e-07  and spectral norm =  5.577672235989394e-07
+Nystrom error 2 norm for rank  500  =  1.8998382903497998e-07  and spectral norm =  1.9110562069577953e-07
+Nystrom error 2 norm for rank  600  =  7.974832713881393e-08  and spectral norm =  7.974902347528639e-08
+Nystrom error 2 norm for rank  700  =  4.41132213743136e-08  and spectral norm =  4.3874510485931086e-08
+Nystrom error 2 norm for rank  800  =  2.9668253478821127e-08  and spectral norm =  2.9453665240965904e-08
+Nystrom error 2 norm for rank  900  =  2.1828602223946934e-08  and spectral norm =  2.1734942453572862e-08
+Nystrom error 2 norm for rank  1000  =  1.7069642436518613e-08  and spectral norm =  1.6917563585239676e-08
+
+
+Overall time:  0.3515505790710449    | Time sketch C  0.28118062019348145    | Time sketch B  0.004547834396362305    | Time eigenvalues  0.0016045570373535156    | Time inverse diagonal  0.019808053970336914    | Time tsqr  0.03939104080200195  | Time eigendecomposition  0.0011165142059326172    | Time matrix multiply for U_hat  0.0039014816284179688 
+
+
+
+
+Nystrom for l =  128  s =  2  and rotLevel =  2  for experiment =  0
+At lsh size of A:  (4096, 4096)  r =  64
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.0020135495249019e-05  and spectral norm =  1.0024004775567915e-05
+Nystrom error 2 norm for rank  200  =  2.8229159421453993e-06  and spectral norm =  2.8034840132956813e-06
+Nystrom error 2 norm for rank  300  =  1.3250462170766745e-06  and spectral norm =  1.32093756659646e-06
+Nystrom error 2 norm for rank  400  =  5.590603782070602e-07  and spectral norm =  5.577672235989394e-07
+Nystrom error 2 norm for rank  500  =  1.8998382903497998e-07  and spectral norm =  1.9110562069577953e-07
+Nystrom error 2 norm for rank  600  =  7.974832713881393e-08  and spectral norm =  7.974902347528639e-08
+Nystrom error 2 norm for rank  700  =  4.41132213743136e-08  and spectral norm =  4.3874510485931086e-08
+Nystrom error 2 norm for rank  800  =  2.9668253478821127e-08  and spectral norm =  2.9453665240965904e-08
+Nystrom error 2 norm for rank  900  =  2.1828602223946934e-08  and spectral norm =  2.1734942453572862e-08
+Nystrom error 2 norm for rank  1000  =  1.7069642436518613e-08  and spectral norm =  1.6917563585239676e-08
+
+
+Overall time:  0.32485079765319824    | Time sketch C  0.2731626033782959    | Time sketch B  0.004554033279418945    | Time eigenvalues  0.0013964176177978516    | Time inverse diagonal  0.00033211708068847656    | Time tsqr  0.0400080680847168  | Time eigendecomposition  0.0011186599731445312    | Time matrix multiply for U_hat  0.00427699089050293 
+
+
+
+
+Nystrom for l =  128  s =  10  and rotLevel =  2  for experiment =  0
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+/home/mmartine/block-hlsh/src/block_hlsh/nystrom.py:211: RuntimeWarning: overflow encountered in true_divide
+  B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
+At lsh size of A:  (4096, 4096)  r =  64
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.0939369483711969e-05  and spectral norm =  1.1230757050387222e-05
+Nystrom error 2 norm for rank  200  =  3.2767697710426628e-06  and spectral norm =  3.2831923446271215e-06
+Nystrom error 2 norm for rank  300  =  1.558121484577496e-06  and spectral norm =  1.5435693030551207e-06
+Nystrom error 2 norm for rank  400  =  7.4472568925782e-07  and spectral norm =  7.42156931321855e-07
+Nystrom error 2 norm for rank  500  =  2.7381584685572315e-07  and spectral norm =  2.7115993155483243e-07
+Nystrom error 2 norm for rank  600  =  1.1044559534289566e-07  and spectral norm =  1.1054270920328704e-07
+Nystrom error 2 norm for rank  700  =  5.6437724879790177e-08  and spectral norm =  5.6270321995036126e-08
+Nystrom error 2 norm for rank  800  =  3.5483303863737074e-08  and spectral norm =  3.517713721293036e-08
+Nystrom error 2 norm for rank  900  =  2.529142354924363e-08  and spectral norm =  2.505419191542645e-08
+Nystrom error 2 norm for rank  1000  =  1.9221945979805525e-08  and spectral norm =  1.9032113527035743e-08
+
+
+Overall time:  0.3137238025665283    | Time sketch C  0.2598264217376709    | Time sketch B  0.0049190521240234375    | Time eigenvalues  0.0017223358154296875    | Time inverse diagonal  0.0003018379211425781    | Time tsqr  0.04113650321960449  | Time eigendecomposition  0.0015952587127685547    | Time matrix multiply for U_hat  0.00422215461730957 
+
+
+
+
+Nystrom for l =  256  s =  1  and rotLevel =  2  for experiment =  0
+At lsh size of A:  (4096, 4096)  r =  64
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.0020135495249019e-05  and spectral norm =  1.0024004775567915e-05
+Nystrom error 2 norm for rank  200  =  2.8229159421453993e-06  and spectral norm =  2.8034840132956813e-06
+Nystrom error 2 norm for rank  300  =  1.3250462170766745e-06  and spectral norm =  1.32093756659646e-06
+Nystrom error 2 norm for rank  400  =  5.590603782070602e-07  and spectral norm =  5.577672235989394e-07
+Nystrom error 2 norm for rank  500  =  1.8998382903497998e-07  and spectral norm =  1.9110562069577953e-07
+Nystrom error 2 norm for rank  600  =  7.974832713881393e-08  and spectral norm =  7.974902347528639e-08
+Nystrom error 2 norm for rank  700  =  4.41132213743136e-08  and spectral norm =  4.3874510485931086e-08
+Nystrom error 2 norm for rank  800  =  2.9668253478821127e-08  and spectral norm =  2.9453665240965904e-08
+Nystrom error 2 norm for rank  900  =  2.1828602223946934e-08  and spectral norm =  2.1734942453572862e-08
+Nystrom error 2 norm for rank  1000  =  1.7069642436518613e-08  and spectral norm =  1.6917563585239676e-08
+
+
+Overall time:  0.42034363746643066    | Time sketch C  0.2720069885253906    | Time sketch B  0.010303497314453125    | Time eigenvalues  0.004915952682495117    | Time inverse diagonal  0.0023469924926757812    | Time tsqr  0.11089420318603516  | Time eigendecomposition  0.0056078433990478516    | Time matrix multiply for U_hat  0.014265775680541992 
+
+
+
+
+Nystrom for l =  256  s =  2  and rotLevel =  2  for experiment =  0
+At lsh size of A:  (4096, 4096)  r =  64
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.0020135495249019e-05  and spectral norm =  1.0024004775567915e-05
+Nystrom error 2 norm for rank  200  =  2.8229159421453993e-06  and spectral norm =  2.8034840132956813e-06
+Nystrom error 2 norm for rank  300  =  1.3250462170766745e-06  and spectral norm =  1.32093756659646e-06
+Nystrom error 2 norm for rank  400  =  5.590603782070602e-07  and spectral norm =  5.577672235989394e-07
+Nystrom error 2 norm for rank  500  =  1.8998382903497998e-07  and spectral norm =  1.9110562069577953e-07
+Nystrom error 2 norm for rank  600  =  7.974832713881393e-08  and spectral norm =  7.974902347528639e-08
+Nystrom error 2 norm for rank  700  =  4.41132213743136e-08  and spectral norm =  4.3874510485931086e-08
+Nystrom error 2 norm for rank  800  =  2.9668253478821127e-08  and spectral norm =  2.9453665240965904e-08
+Nystrom error 2 norm for rank  900  =  2.1828602223946934e-08  and spectral norm =  2.1734942453572862e-08
+Nystrom error 2 norm for rank  1000  =  1.7069642436518613e-08  and spectral norm =  1.6917563585239676e-08
+
+
+Overall time:  0.39748096466064453    | Time sketch C  0.260176420211792    | Time sketch B  0.006218433380126953    | Time eigenvalues  0.0052204132080078125    | Time inverse diagonal  0.0015044212341308594    | Time tsqr  0.10208511352539062  | Time eigendecomposition  0.005581378936767578    | Time matrix multiply for U_hat  0.016694307327270508 
+
+
+
+
+Nystrom for l =  256  s =  10  and rotLevel =  2  for experiment =  0
+At lsh size of A:  (4096, 4096)  r =  64
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.0886446620487359e-05  and spectral norm =  1.0892100819444778e-05
+Nystrom error 2 norm for rank  200  =  3.1434736792833744e-06  and spectral norm =  3.137894230893388e-06
+Nystrom error 2 norm for rank  300  =  1.6486532376887812e-06  and spectral norm =  1.6414367495216724e-06
+Nystrom error 2 norm for rank  400  =  7.865360397744806e-07  and spectral norm =  7.965439474244056e-07
+Nystrom error 2 norm for rank  500  =  3.0422640010611563e-07  and spectral norm =  3.0252571643960356e-07
+Nystrom error 2 norm for rank  600  =  1.1952805428151116e-07  and spectral norm =  1.1945784006494372e-07
+Nystrom error 2 norm for rank  700  =  5.9300779981652266e-08  and spectral norm =  5.88910084411575e-08
+Nystrom error 2 norm for rank  800  =  3.645903966736715e-08  and spectral norm =  3.6128141959601316e-08
+Nystrom error 2 norm for rank  900  =  2.5840074049814073e-08  and spectral norm =  2.5600639776053968e-08
+Nystrom error 2 norm for rank  1000  =  1.9465229485434353e-08  and spectral norm =  1.9341251698831035e-08
+
+
+Overall time:  0.4359457492828369    | Time sketch C  0.2872614860534668    | Time sketch B  0.006696462631225586    | Time eigenvalues  0.006424665451049805    | Time inverse diagonal  0.0011014938354492188    | Time tsqr  0.11092901229858398  | Time eigendecomposition  0.006877899169921875    | Time matrix multiply for U_hat  0.016653776168823242 
+
+
+
+
+Nystrom for l =  512  s =  1  and rotLevel =  2  for experiment =  0
+At lsh size of A:  (4096, 4096)  r =  64
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.0020135495249019e-05  and spectral norm =  1.0024004775567915e-05
+Nystrom error 2 norm for rank  200  =  2.8229159421453993e-06  and spectral norm =  2.8034840132956813e-06
+Nystrom error 2 norm for rank  300  =  1.3250462170766745e-06  and spectral norm =  1.32093756659646e-06
+Nystrom error 2 norm for rank  400  =  5.590603782070602e-07  and spectral norm =  5.577672235989394e-07
+Nystrom error 2 norm for rank  500  =  1.8998382903497998e-07  and spectral norm =  1.9110562069577953e-07
+Nystrom error 2 norm for rank  600  =  7.974832713881393e-08  and spectral norm =  7.974902347528639e-08
+Nystrom error 2 norm for rank  700  =  4.41132213743136e-08  and spectral norm =  4.3874510485931086e-08
+Nystrom error 2 norm for rank  800  =  2.9668253478821127e-08  and spectral norm =  2.9453665240965904e-08
+Nystrom error 2 norm for rank  900  =  2.1828602223946934e-08  and spectral norm =  2.1734942453572862e-08
+Nystrom error 2 norm for rank  1000  =  1.7069642436518613e-08  and spectral norm =  1.6917563585239676e-08
+
+
+Overall time:  0.857733964920044    | Time sketch C  0.2900121212005615    | Time sketch B  0.010660886764526367    | Time eigenvalues  0.03457212448120117    | Time inverse diagonal  0.011043071746826172    | Time tsqr  0.4190061092376709  | Time eigendecomposition  0.04249882698059082    | Time matrix multiply for U_hat  0.049939632415771484 
+
+
+
+
+Nystrom for l =  512  s =  2  and rotLevel =  2  for experiment =  0
+At lsh size of A:  (4096, 4096)  r =  64
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  0.0010123229935553788  and spectral norm =  0.0033337345482288435
+Nystrom error 2 norm for rank  200  =  2.5438622570737052e-05  and spectral norm =  2.692763845583528e-05
+Nystrom error 2 norm for rank  300  =  4.230895018512415e-06  and spectral norm =  4.217131101733975e-06
+Nystrom error 2 norm for rank  400  =  2.1284742368258162e-06  and spectral norm =  2.1216834506318203e-06
+Nystrom error 2 norm for rank  500  =  2.0706592684717313e-06  and spectral norm =  2.0620720942608784e-06
+Nystrom error 2 norm for rank  600  =  1.0647338665634901e-06  and spectral norm =  1.060116055515995e-06
+Nystrom error 2 norm for rank  700  =  4.3612473335978977e-07  and spectral norm =  4.376877641823179e-07
+Nystrom error 2 norm for rank  800  =  1.5087869866554206e-07  and spectral norm =  1.5190860882592848e-07
+Nystrom error 2 norm for rank  900  =  6.771219698123314e-08  and spectral norm =  6.760365746944786e-08
+Nystrom error 2 norm for rank  1000  =  3.92472078727584e-08  and spectral norm =  3.894989900578143e-08
+
+
+Overall time:  0.8748745918273926    | Time sketch C  0.3039424419403076    | Time sketch B  0.009983539581298828    | Time eigenvalues  0.03403329849243164    | Time inverse diagonal  0.010022163391113281    | Time tsqr  0.41472768783569336  | Time eigendecomposition  0.05046510696411133    | Time matrix multiply for U_hat  0.05169987678527832 
+
+
+
+
+Nystrom for l =  512  s =  10  and rotLevel =  2  for experiment =  0
+At lsh size of A:  (4096, 4096)  r =  64
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.1318445613232368e-05  and spectral norm =  1.1439844238441823e-05
+Nystrom error 2 norm for rank  200  =  3.1814037819048165e-06  and spectral norm =  3.15963466124587e-06
+Nystrom error 2 norm for rank  300  =  1.4896923480735003e-06  and spectral norm =  1.4765940000475175e-06
+Nystrom error 2 norm for rank  400  =  6.715581567285266e-07  and spectral norm =  6.737329446350563e-07
+Nystrom error 2 norm for rank  500  =  2.7905391396355197e-07  and spectral norm =  2.793362409679362e-07
+Nystrom error 2 norm for rank  600  =  1.208913552472026e-07  and spectral norm =  1.2011692876872162e-07
+Nystrom error 2 norm for rank  700  =  5.930008041901183e-08  and spectral norm =  5.90114477354721e-08
+Nystrom error 2 norm for rank  800  =  3.6253491046969706e-08  and spectral norm =  3.60688996758036e-08
+Nystrom error 2 norm for rank  900  =  2.5764249504186027e-08  and spectral norm =  2.5554827820950765e-08
+Nystrom error 2 norm for rank  1000  =  1.9420157053244728e-08  and spectral norm =  1.9337678236952204e-08
+
+
+Overall time:  0.9027979373931885    | Time sketch C  0.3084559440612793    | Time sketch B  0.010100603103637695    | Time eigenvalues  0.038886070251464844    | Time inverse diagonal  0.009795188903808594    | Time tsqr  0.4324376583099365  | Time eigendecomposition  0.051584482192993164    | Time matrix multiply for U_hat  0.051537513732910156 
+
+
+
+
+Nystrom for l =  64  s =  1  and rotLevel =  3  for experiment =  0
+At lsh size of A:  (4096, 4096)  r =  64
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.1574745338135735e-05  and spectral norm =  1.1801135509448144e-05
+Nystrom error 2 norm for rank  200  =  3.1911085507442156e-06  and spectral norm =  3.17296448320452e-06
+Nystrom error 2 norm for rank  300  =  1.5175053294808126e-06  and spectral norm =  1.513496419660599e-06
+Nystrom error 2 norm for rank  400  =  6.976557909672067e-07  and spectral norm =  6.949477864430173e-07
+Nystrom error 2 norm for rank  500  =  2.460616909993045e-07  and spectral norm =  2.496665717260327e-07
+Nystrom error 2 norm for rank  600  =  1.0007501285864636e-07  and spectral norm =  1.0096497814374001e-07
+Nystrom error 2 norm for rank  700  =  5.26123735975056e-08  and spectral norm =  5.2243550647079944e-08
+Nystrom error 2 norm for rank  800  =  3.3565819646781166e-08  and spectral norm =  3.3335075935899304e-08
+Nystrom error 2 norm for rank  900  =  2.4119765097701986e-08  and spectral norm =  2.3902090487310446e-08
+Nystrom error 2 norm for rank  1000  =  1.8526990223397993e-08  and spectral norm =  1.84239325807569e-08
+
+
+Overall time:  0.31824803352355957    | Time sketch C  0.29631471633911133    | Time sketch B  0.00388336181640625    | Time eigenvalues  0.0004711151123046875    | Time inverse diagonal  0.00017905235290527344    | Time tsqr  0.01485133171081543  | Time eigendecomposition  0.0006854534149169922    | Time matrix multiply for U_hat  0.0018625259399414062 
+
+
+
+
+Nystrom for l =  64  s =  2  and rotLevel =  3  for experiment =  0
+At lsh size of A:  (4096, 4096)  r =  64
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.156556281768165e-05  and spectral norm =  1.1540379958289554e-05
+Nystrom error 2 norm for rank  200  =  3.201003246522899e-06  and spectral norm =  3.1796902901864713e-06
+Nystrom error 2 norm for rank  300  =  1.4980864644603928e-06  and spectral norm =  1.486031713892308e-06
+Nystrom error 2 norm for rank  400  =  6.85344758920933e-07  and spectral norm =  6.815136326260672e-07
+Nystrom error 2 norm for rank  500  =  2.4823241765622467e-07  and spectral norm =  2.4769806351042257e-07
+Nystrom error 2 norm for rank  600  =  1.0018721831668268e-07  and spectral norm =  9.930885805046483e-08
+Nystrom error 2 norm for rank  700  =  5.279761616854332e-08  and spectral norm =  5.2350509772091736e-08
+Nystrom error 2 norm for rank  800  =  3.394778861200285e-08  and spectral norm =  3.3840942024844767e-08
+Nystrom error 2 norm for rank  900  =  2.4370187393729682e-08  and spectral norm =  2.419007633783544e-08
+Nystrom error 2 norm for rank  1000  =  1.8732427928290852e-08  and spectral norm =  1.8590274491200757e-08
+
+
+Overall time:  0.2685399055480957    | Time sketch C  0.25176286697387695    | Time sketch B  0.0038595199584960938    | Time eigenvalues  0.0005249977111816406    | Time inverse diagonal  0.0001804828643798828    | Time tsqr  0.009933233261108398  | Time eigendecomposition  0.000568389892578125    | Time matrix multiply for U_hat  0.0017099380493164062 
+
+
+
+
+Nystrom for l =  64  s =  10  and rotLevel =  3  for experiment =  0
+At lsh size of A:  (4096, 4096)  r =  64
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.1363353711143037e-05  and spectral norm =  1.1405981354690439e-05
+Nystrom error 2 norm for rank  200  =  3.195462529662632e-06  and spectral norm =  3.1717870891852935e-06
+Nystrom error 2 norm for rank  300  =  1.5163880916772269e-06  and spectral norm =  1.5194337710712573e-06
+Nystrom error 2 norm for rank  400  =  7.073749631156217e-07  and spectral norm =  7.044902716519463e-07
+Nystrom error 2 norm for rank  500  =  2.5654796335589775e-07  and spectral norm =  2.539643485414349e-07
+Nystrom error 2 norm for rank  600  =  1.0366801367391571e-07  and spectral norm =  1.031051734904202e-07
+Nystrom error 2 norm for rank  700  =  5.349670759494822e-08  and spectral norm =  5.339605237519332e-08
+Nystrom error 2 norm for rank  800  =  3.439726779753602e-08  and spectral norm =  3.420971233374937e-08
+Nystrom error 2 norm for rank  900  =  2.4510201741463883e-08  and spectral norm =  2.4414394415337625e-08
+Nystrom error 2 norm for rank  1000  =  1.891550361406042e-08  and spectral norm =  1.8722997074765693e-08
+
+
+Overall time:  0.2746579647064209    | Time sketch C  0.25702428817749023    | Time sketch B  0.004209041595458984    | Time eigenvalues  0.0005772113800048828    | Time inverse diagonal  0.0001823902130126953    | Time tsqr  0.010310173034667969  | Time eigendecomposition  0.0005955696105957031    | Time matrix multiply for U_hat  0.001758575439453125 
+
+
+
+
+Nystrom for l =  128  s =  1  and rotLevel =  3  for experiment =  0
+At lsh size of A:  (4096, 4096)  r =  64
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.0020135495249019e-05  and spectral norm =  1.0024004775567915e-05
+Nystrom error 2 norm for rank  200  =  2.8229159421453993e-06  and spectral norm =  2.8034840132956813e-06
+Nystrom error 2 norm for rank  300  =  1.3250462170766745e-06  and spectral norm =  1.32093756659646e-06
+Nystrom error 2 norm for rank  400  =  5.590603782070602e-07  and spectral norm =  5.577672235989394e-07
+Nystrom error 2 norm for rank  500  =  1.8998382903497998e-07  and spectral norm =  1.9110562069577953e-07
+Nystrom error 2 norm for rank  600  =  7.974832713881393e-08  and spectral norm =  7.974902347528639e-08
+Nystrom error 2 norm for rank  700  =  4.41132213743136e-08  and spectral norm =  4.3874510485931086e-08
+Nystrom error 2 norm for rank  800  =  2.9668253478821127e-08  and spectral norm =  2.9453665240965904e-08
+Nystrom error 2 norm for rank  900  =  2.1828602223946934e-08  and spectral norm =  2.1734942453572862e-08
+Nystrom error 2 norm for rank  1000  =  1.7069642436518613e-08  and spectral norm =  1.6917563585239676e-08
+
+
+Overall time:  0.29571533203125    | Time sketch C  0.25475430488586426    | Time sketch B  0.004382610321044922    | Time eigenvalues  0.0012333393096923828    | Time inverse diagonal  0.0003306865692138672    | Time tsqr  0.029739856719970703  | Time eigendecomposition  0.0011255741119384766    | Time matrix multiply for U_hat  0.0041484832763671875 
+
+
+
+
+Nystrom for l =  128  s =  2  and rotLevel =  3  for experiment =  0
+At lsh size of A:  (4096, 4096)  r =  64
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.0020135495249019e-05  and spectral norm =  1.0024004775567915e-05
+Nystrom error 2 norm for rank  200  =  2.8229159421453993e-06  and spectral norm =  2.8034840132956813e-06
+Nystrom error 2 norm for rank  300  =  1.3250462170766745e-06  and spectral norm =  1.32093756659646e-06
+Nystrom error 2 norm for rank  400  =  5.590603782070602e-07  and spectral norm =  5.577672235989394e-07
+Nystrom error 2 norm for rank  500  =  1.8998382903497998e-07  and spectral norm =  1.9110562069577953e-07
+Nystrom error 2 norm for rank  600  =  7.974832713881393e-08  and spectral norm =  7.974902347528639e-08
+Nystrom error 2 norm for rank  700  =  4.41132213743136e-08  and spectral norm =  4.3874510485931086e-08
+Nystrom error 2 norm for rank  800  =  2.9668253478821127e-08  and spectral norm =  2.9453665240965904e-08
+Nystrom error 2 norm for rank  900  =  2.1828602223946934e-08  and spectral norm =  2.1734942453572862e-08
+Nystrom error 2 norm for rank  1000  =  1.7069642436518613e-08  and spectral norm =  1.6917563585239676e-08
+
+
+Overall time:  0.29728055000305176    | Time sketch C  0.2581353187561035    | Time sketch B  0.004449605941772461    | Time eigenvalues  0.0013856887817382812    | Time inverse diagonal  0.00033473968505859375    | Time tsqr  0.02780437469482422  | Time eigendecomposition  0.0010402202606201172    | Time matrix multiply for U_hat  0.004129171371459961 
+
+
+
+
+Nystrom for l =  128  s =  10  and rotLevel =  3  for experiment =  0
+At lsh size of A:  (4096, 4096)  r =  64
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.087166308243709e-05  and spectral norm =  1.0794152730546106e-05
+Nystrom error 2 norm for rank  200  =  3.316274148446145e-06  and spectral norm =  3.316826835363076e-06
+Nystrom error 2 norm for rank  300  =  1.5753305558319525e-06  and spectral norm =  1.5596033247228779e-06
+Nystrom error 2 norm for rank  400  =  7.522094217781219e-07  and spectral norm =  7.522418796902281e-07
+Nystrom error 2 norm for rank  500  =  2.838250500102426e-07  and spectral norm =  2.8214744283431534e-07
+Nystrom error 2 norm for rank  600  =  1.1303017962983205e-07  and spectral norm =  1.1244535379027188e-07
+Nystrom error 2 norm for rank  700  =  5.6967620374317196e-08  and spectral norm =  5.657198078346177e-08
+Nystrom error 2 norm for rank  800  =  3.564838986915873e-08  and spectral norm =  3.5347835921258197e-08
+Nystrom error 2 norm for rank  900  =  2.535399618382269e-08  and spectral norm =  2.5192662856656854e-08
+Nystrom error 2 norm for rank  1000  =  1.9216135154562173e-08  and spectral norm =  1.9065620823073374e-08
+
+
+Overall time:  0.2986173629760742    | Time sketch C  0.25604724884033203    | Time sketch B  0.004690647125244141    | Time eigenvalues  0.0017588138580322266    | Time inverse diagonal  0.0002918243408203125    | Time tsqr  0.03001093864440918  | Time eigendecomposition  0.0016791820526123047    | Time matrix multiply for U_hat  0.004137754440307617 
+
+
+
+
+Nystrom for l =  256  s =  1  and rotLevel =  3  for experiment =  0
+At lsh size of A:  (4096, 4096)  r =  64
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.0020135495249019e-05  and spectral norm =  1.0024004775567915e-05
+Nystrom error 2 norm for rank  200  =  2.8229159421453993e-06  and spectral norm =  2.8034840132956813e-06
+Nystrom error 2 norm for rank  300  =  1.3250462170766745e-06  and spectral norm =  1.32093756659646e-06
+Nystrom error 2 norm for rank  400  =  5.590603782070602e-07  and spectral norm =  5.577672235989394e-07
+Nystrom error 2 norm for rank  500  =  1.8998382903497998e-07  and spectral norm =  1.9110562069577953e-07
+Nystrom error 2 norm for rank  600  =  7.974832713881393e-08  and spectral norm =  7.974902347528639e-08
+Nystrom error 2 norm for rank  700  =  4.41132213743136e-08  and spectral norm =  4.3874510485931086e-08
+Nystrom error 2 norm for rank  800  =  2.9668253478821127e-08  and spectral norm =  2.9453665240965904e-08
+Nystrom error 2 norm for rank  900  =  2.1828602223946934e-08  and spectral norm =  2.1734942453572862e-08
+Nystrom error 2 norm for rank  1000  =  1.7069642436518613e-08  and spectral norm =  1.6917563585239676e-08
+
+
+Overall time:  0.4070472717285156    | Time sketch C  0.2718372344970703    | Time sketch B  0.0064182281494140625    | Time eigenvalues  0.004994869232177734    | Time inverse diagonal  0.0028924942016601562    | Time tsqr  0.09937429428100586  | Time eigendecomposition  0.00546717643737793    | Time matrix multiply for U_hat  0.016062021255493164 
+
+
+
+
+Nystrom for l =  256  s =  2  and rotLevel =  3  for experiment =  0
+At lsh size of A:  (4096, 4096)  r =  64
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.0020135495249019e-05  and spectral norm =  1.0024004775567915e-05
+Nystrom error 2 norm for rank  200  =  2.8229159421453993e-06  and spectral norm =  2.8034840132956813e-06
+Nystrom error 2 norm for rank  300  =  1.3250462170766745e-06  and spectral norm =  1.32093756659646e-06
+Nystrom error 2 norm for rank  400  =  5.590603782070602e-07  and spectral norm =  5.577672235989394e-07
+Nystrom error 2 norm for rank  500  =  1.8998382903497998e-07  and spectral norm =  1.9110562069577953e-07
+Nystrom error 2 norm for rank  600  =  7.974832713881393e-08  and spectral norm =  7.974902347528639e-08
+Nystrom error 2 norm for rank  700  =  4.41132213743136e-08  and spectral norm =  4.3874510485931086e-08
+Nystrom error 2 norm for rank  800  =  2.9668253478821127e-08  and spectral norm =  2.9453665240965904e-08
+Nystrom error 2 norm for rank  900  =  2.1828602223946934e-08  and spectral norm =  2.1734942453572862e-08
+Nystrom error 2 norm for rank  1000  =  1.7069642436518613e-08  and spectral norm =  1.6917563585239676e-08
+
+
+Overall time:  0.38710737228393555    | Time sketch C  0.25406527519226074    | Time sketch B  0.00636601448059082    | Time eigenvalues  0.005247831344604492    | Time inverse diagonal  0.0015625953674316406    | Time tsqr  0.09777474403381348  | Time eigendecomposition  0.00559234619140625    | Time matrix multiply for U_hat  0.016498088836669922 
+
+
+
+
+Nystrom for l =  256  s =  10  and rotLevel =  3  for experiment =  0
+At lsh size of A:  (4096, 4096)  r =  64
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.1006808267850964e-05  and spectral norm =  1.1152837748851024e-05
+Nystrom error 2 norm for rank  200  =  3.1769462091310214e-06  and spectral norm =  3.1620127260434593e-06
+Nystrom error 2 norm for rank  300  =  1.6471770592769984e-06  and spectral norm =  1.6426252200182705e-06
+Nystrom error 2 norm for rank  400  =  7.845080755924325e-07  and spectral norm =  7.810559948975684e-07
+Nystrom error 2 norm for rank  500  =  3.017504690116923e-07  and spectral norm =  3.0300202254301983e-07
+Nystrom error 2 norm for rank  600  =  1.1934125317667863e-07  and spectral norm =  1.1877110491170248e-07
+Nystrom error 2 norm for rank  700  =  5.9183158275177604e-08  and spectral norm =  5.8943965689498306e-08
+Nystrom error 2 norm for rank  800  =  3.6417867628436563e-08  and spectral norm =  3.6125969793358185e-08
+Nystrom error 2 norm for rank  900  =  2.5746682630037645e-08  and spectral norm =  2.5517641220257655e-08
+Nystrom error 2 norm for rank  1000  =  1.943082619520298e-08  and spectral norm =  1.9346271383133788e-08
+
+
+Overall time:  0.4033069610595703    | Time sketch C  0.25980067253112793    | Time sketch B  0.0065538883209228516    | Time eigenvalues  0.006393909454345703    | Time inverse diagonal  0.0010805130004882812    | Time tsqr  0.10614991188049316  | Time eigendecomposition  0.006716728210449219    | Time matrix multiply for U_hat  0.01661062240600586 
+
+
+
+
+Nystrom for l =  512  s =  1  and rotLevel =  3  for experiment =  0
+At lsh size of A:  (4096, 4096)  r =  64
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.0020135495249019e-05  and spectral norm =  1.0024004775567915e-05
+Nystrom error 2 norm for rank  200  =  2.8229159421453993e-06  and spectral norm =  2.8034840132956813e-06
+Nystrom error 2 norm for rank  300  =  1.3250462170766745e-06  and spectral norm =  1.32093756659646e-06
+Nystrom error 2 norm for rank  400  =  5.590603782070602e-07  and spectral norm =  5.577672235989394e-07
+Nystrom error 2 norm for rank  500  =  1.8998382903497998e-07  and spectral norm =  1.9110562069577953e-07
+Nystrom error 2 norm for rank  600  =  7.974832713881393e-08  and spectral norm =  7.974902347528639e-08
+Nystrom error 2 norm for rank  700  =  4.41132213743136e-08  and spectral norm =  4.3874510485931086e-08
+Nystrom error 2 norm for rank  800  =  2.9668253478821127e-08  and spectral norm =  2.9453665240965904e-08
+Nystrom error 2 norm for rank  900  =  2.1828602223946934e-08  and spectral norm =  2.1734942453572862e-08
+Nystrom error 2 norm for rank  1000  =  1.7069642436518613e-08  and spectral norm =  1.6917563585239676e-08
+
+
+Overall time:  0.8224022388458252    | Time sketch C  0.2621767520904541    | Time sketch B  0.009528875350952148    | Time eigenvalues  0.035308837890625    | Time inverse diagonal  0.010722875595092773    | Time tsqr  0.4100620746612549  | Time eigendecomposition  0.04430270195007324    | Time matrix multiply for U_hat  0.050299644470214844 
+
+
+
+
+Nystrom for l =  512  s =  2  and rotLevel =  3  for experiment =  0
+At lsh size of A:  (4096, 4096)  r =  64
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  0.001005688906952609  and spectral norm =  0.9852566963107939
+Nystrom error 2 norm for rank  200  =  2.1710791371784933e-05  and spectral norm =  2.2150917105356745e-05
+Nystrom error 2 norm for rank  300  =  3.961561226831967e-06  and spectral norm =  3.928154918559956e-06
+Nystrom error 2 norm for rank  400  =  2.15777877981597e-06  and spectral norm =  2.148583349343874e-06
+Nystrom error 2 norm for rank  500  =  2.0954544516187467e-06  and spectral norm =  2.085622333632109e-06
+Nystrom error 2 norm for rank  600  =  1.7151834666529697e-06  and spectral norm =  1.6987604350689467e-06
+Nystrom error 2 norm for rank  700  =  1.4371129017589278e-06  and spectral norm =  1.423072621800117e-06
+Nystrom error 2 norm for rank  800  =  1.3469810932735056e-06  and spectral norm =  1.3335995421076042e-06
+Nystrom error 2 norm for rank  900  =  1.2763181196677202e-06  and spectral norm =  1.2633972346338822e-06
+Nystrom error 2 norm for rank  1000  =  1.2143773881266131e-06  and spectral norm =  1.2027953289859573e-06
+
+
+Overall time:  0.8917019367218018    | Time sketch C  0.32117319107055664    | Time sketch B  0.00991964340209961    | Time eigenvalues  0.03497004508972168    | Time inverse diagonal  0.009658336639404297    | Time tsqr  0.4166374206542969  | Time eigendecomposition  0.04818987846374512    | Time matrix multiply for U_hat  0.05115246772766113 
+
+
+
+
+Nystrom for l =  512  s =  10  and rotLevel =  3  for experiment =  0
+At lsh size of A:  (4096, 4096)  r =  64
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.1457014692271572e-05  and spectral norm =  1.179869502736321e-05
+Nystrom error 2 norm for rank  200  =  3.2060078603350473e-06  and spectral norm =  3.187341177139374e-06
+Nystrom error 2 norm for rank  300  =  1.4863266272925326e-06  and spectral norm =  1.4888865518863627e-06
+Nystrom error 2 norm for rank  400  =  6.775181353580264e-07  and spectral norm =  6.797370982961362e-07
+Nystrom error 2 norm for rank  500  =  2.8020546932913235e-07  and spectral norm =  2.7794124828827987e-07
+Nystrom error 2 norm for rank  600  =  1.2125237563945587e-07  and spectral norm =  1.2035634918889864e-07
+Nystrom error 2 norm for rank  700  =  5.954333079402669e-08  and spectral norm =  5.948679312090709e-08
+Nystrom error 2 norm for rank  800  =  3.6522494775498864e-08  and spectral norm =  3.637734158601281e-08
+Nystrom error 2 norm for rank  900  =  2.5894339040535647e-08  and spectral norm =  2.5643262273037766e-08
+Nystrom error 2 norm for rank  1000  =  1.952732256050987e-08  and spectral norm =  1.9385064776345776e-08
+
+
+Overall time:  0.895744800567627    | Time sketch C  0.3021228313446045    | Time sketch B  0.010040283203125    | Time eigenvalues  0.03911709785461426    | Time inverse diagonal  0.009782791137695312    | Time tsqr  0.4337637424468994  | Time eigendecomposition  0.048534393310546875    | Time matrix multiply for U_hat  0.052382707595825195 
+
+
+

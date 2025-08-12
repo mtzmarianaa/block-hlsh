@@ -1,0 +1,690 @@
+We've done this experiment, appending
+Data unprocessed, formatting and building
+Starting to format data
+Data size:  (4096, 784)
+Starting with Gaussian Nystrom
+Finished with Gaussian Nystrom, starting with BHLSH Nystrom
+
+Nystrom for l =  64  s =  1  and rotLevel =  0  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.158857587775121e-05  and spectral norm =  1.174508849427829e-05
+Nystrom error 2 norm for rank  200  =  3.2364045941662687e-06  and spectral norm =  3.2444138738434378e-06
+Nystrom error 2 norm for rank  300  =  1.5565410703421943e-06  and spectral norm =  1.5518327299579538e-06
+Nystrom error 2 norm for rank  400  =  7.271256101768517e-07  and spectral norm =  7.310103598504425e-07
+Nystrom error 2 norm for rank  500  =  2.756495782759175e-07  and spectral norm =  2.744374852826342e-07
+Nystrom error 2 norm for rank  600  =  1.1162539889714373e-07  and spectral norm =  1.1174218726487574e-07
+Nystrom error 2 norm for rank  700  =  5.721587756470221e-08  and spectral norm =  5.670366926327026e-08
+Nystrom error 2 norm for rank  800  =  3.568464473523848e-08  and spectral norm =  3.538069275436078e-08
+Nystrom error 2 norm for rank  900  =  2.539138999177165e-08  and spectral norm =  2.520300240184647e-08
+Nystrom error 2 norm for rank  1000  =  1.9264414781876208e-08  and spectral norm =  1.9119736460866663e-08
+
+
+Overall time:  0.7307620048522949    | Time sketch C  0.6325640678405762    | Time sketch B  0.08347582817077637    | Time eigenvalues  0.0008027553558349609    | Time inverse diagonal  0.00023293495178222656    | Time tsqr  0.012127876281738281  | Time eigendecomposition  0.0005800724029541016    | Time matrix multiply for U_hat  0.0009784698486328125 
+
+
+
+
+Nystrom for l =  64  s =  2  and rotLevel =  0  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.2172622825192583e-05  and spectral norm =  1.2095400786739319e-05
+Nystrom error 2 norm for rank  200  =  3.318698405160093e-06  and spectral norm =  3.320919336817622e-06
+Nystrom error 2 norm for rank  300  =  1.5525365733835257e-06  and spectral norm =  1.540099154660534e-06
+Nystrom error 2 norm for rank  400  =  7.432181375342417e-07  and spectral norm =  7.401407687197326e-07
+Nystrom error 2 norm for rank  500  =  2.752715209911038e-07  and spectral norm =  2.763091682264212e-07
+Nystrom error 2 norm for rank  600  =  1.1134822218206704e-07  and spectral norm =  1.1149452750887773e-07
+Nystrom error 2 norm for rank  700  =  5.701339986671853e-08  and spectral norm =  5.669580656029712e-08
+Nystrom error 2 norm for rank  800  =  3.592041799312349e-08  and spectral norm =  3.563774758553769e-08
+Nystrom error 2 norm for rank  900  =  2.5608243825370296e-08  and spectral norm =  2.5360312504938654e-08
+Nystrom error 2 norm for rank  1000  =  1.9312161553962836e-08  and spectral norm =  1.9181434161999506e-08
+
+
+Overall time:  0.7540409564971924    | Time sketch C  0.6507971286773682    | Time sketch B  0.08794713020324707    | Time eigenvalues  0.0006010532379150391    | Time inverse diagonal  0.00018978118896484375    | Time tsqr  0.012859821319580078  | Time eigendecomposition  0.0005640983581542969    | Time matrix multiply for U_hat  0.0010814666748046875 
+
+
+
+
+Nystrom for l =  64  s =  10  and rotLevel =  0  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.1935668014460811e-05  and spectral norm =  1.2017551712019544e-05
+Nystrom error 2 norm for rank  200  =  3.3409311675938295e-06  and spectral norm =  3.3229030625783756e-06
+Nystrom error 2 norm for rank  300  =  1.5768293528435462e-06  and spectral norm =  1.5680124540331966e-06
+Nystrom error 2 norm for rank  400  =  7.438781594091244e-07  and spectral norm =  7.441170884313091e-07
+Nystrom error 2 norm for rank  500  =  2.8044500459440043e-07  and spectral norm =  2.788480567493152e-07
+Nystrom error 2 norm for rank  600  =  1.1086724599534242e-07  and spectral norm =  1.1048348602891757e-07
+Nystrom error 2 norm for rank  700  =  5.673870256781086e-08  and spectral norm =  5.6950164552912664e-08
+Nystrom error 2 norm for rank  800  =  3.575533046682209e-08  and spectral norm =  3.555341479554081e-08
+Nystrom error 2 norm for rank  900  =  2.5460686712968772e-08  and spectral norm =  2.5303078154157435e-08
+Nystrom error 2 norm for rank  1000  =  1.9343594068469932e-08  and spectral norm =  1.916862570409299e-08
+
+
+Overall time:  0.7718305587768555    | Time sketch C  0.6541187763214111    | Time sketch B  0.10031914710998535    | Time eigenvalues  0.0005750656127929688    | Time inverse diagonal  0.000179290771484375    | Time tsqr  0.015029430389404297  | Time eigendecomposition  0.0005366802215576172    | Time matrix multiply for U_hat  0.0010716915130615234 
+
+
+
+
+Nystrom for l =  128  s =  1  and rotLevel =  0  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.1598081527544679e-05  and spectral norm =  1.1770305885540368e-05
+Nystrom error 2 norm for rank  200  =  3.505825909368642e-06  and spectral norm =  3.5050107524450586e-06
+Nystrom error 2 norm for rank  300  =  1.6401366894032154e-06  and spectral norm =  1.6295756087702882e-06
+Nystrom error 2 norm for rank  400  =  8.185485695109272e-07  and spectral norm =  8.136117724970071e-07
+Nystrom error 2 norm for rank  500  =  3.2099674747687625e-07  and spectral norm =  3.214086146872771e-07
+Nystrom error 2 norm for rank  600  =  1.3133436113667275e-07  and spectral norm =  1.31096817377254e-07
+Nystrom error 2 norm for rank  700  =  6.603227023168126e-08  and spectral norm =  6.573704328017572e-08
+Nystrom error 2 norm for rank  800  =  4.042889159426968e-08  and spectral norm =  4.0240793520088976e-08
+Nystrom error 2 norm for rank  900  =  2.809965120982383e-08  and spectral norm =  2.7951732836185514e-08
+Nystrom error 2 norm for rank  1000  =  2.103273250902892e-08  and spectral norm =  2.0865512972347554e-08
+
+
+Overall time:  0.8221473693847656    | Time sketch C  0.6857829093933105    | Time sketch B  0.1040334701538086    | Time eigenvalues  0.0017502307891845703    | Time inverse diagonal  0.00032210350036621094    | Time tsqr  0.025443315505981445  | Time eigendecomposition  0.0018780231475830078    | Time matrix multiply for U_hat  0.002936840057373047 
+
+
+
+
+Nystrom for l =  128  s =  2  and rotLevel =  0  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.1567280086430751e-05  and spectral norm =  1.1806708455250341e-05
+Nystrom error 2 norm for rank  200  =  3.496273735662797e-06  and spectral norm =  3.4832786796867993e-06
+Nystrom error 2 norm for rank  300  =  1.6487459099771363e-06  and spectral norm =  1.652668777546229e-06
+Nystrom error 2 norm for rank  400  =  8.123551257898476e-07  and spectral norm =  8.064895751789832e-07
+Nystrom error 2 norm for rank  500  =  3.1504235186171446e-07  and spectral norm =  3.1403364301551255e-07
+Nystrom error 2 norm for rank  600  =  1.3085675497991066e-07  and spectral norm =  1.3050889577204812e-07
+Nystrom error 2 norm for rank  700  =  6.573883728670618e-08  and spectral norm =  6.539289884690883e-08
+Nystrom error 2 norm for rank  800  =  4.003621383208117e-08  and spectral norm =  3.974256376846623e-08
+Nystrom error 2 norm for rank  900  =  2.7854723207756355e-08  and spectral norm =  2.7697056649662936e-08
+Nystrom error 2 norm for rank  1000  =  2.101525672546191e-08  and spectral norm =  2.0845005258240484e-08
+
+
+Overall time:  0.823523998260498    | Time sketch C  0.6859450340270996    | Time sketch B  0.10636687278747559    | Time eigenvalues  0.0016474723815917969    | Time inverse diagonal  0.0002899169921875    | Time tsqr  0.024532318115234375  | Time eigendecomposition  0.0018551349639892578    | Time matrix multiply for U_hat  0.0028870105743408203 
+
+
+
+
+Nystrom for l =  128  s =  10  and rotLevel =  0  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.1600430892947463e-05  and spectral norm =  1.1850057659632731e-05
+Nystrom error 2 norm for rank  200  =  3.5070049772558067e-06  and spectral norm =  3.50787634331669e-06
+Nystrom error 2 norm for rank  300  =  1.6935532665476037e-06  and spectral norm =  1.6794678228224175e-06
+Nystrom error 2 norm for rank  400  =  8.147306294657198e-07  and spectral norm =  8.112479665686897e-07
+Nystrom error 2 norm for rank  500  =  3.297267150085773e-07  and spectral norm =  3.272833223097808e-07
+Nystrom error 2 norm for rank  600  =  1.309455691257073e-07  and spectral norm =  1.3128897305241055e-07
+Nystrom error 2 norm for rank  700  =  6.675625395176531e-08  and spectral norm =  6.626030751241406e-08
+Nystrom error 2 norm for rank  800  =  4.04948398181717e-08  and spectral norm =  4.034146635341089e-08
+Nystrom error 2 norm for rank  900  =  2.8243417806275066e-08  and spectral norm =  2.806935714968013e-08
+Nystrom error 2 norm for rank  1000  =  2.1153455456526016e-08  and spectral norm =  2.0952581238812993e-08
+
+
+Overall time:  0.8513765335083008    | Time sketch C  0.6931252479553223    | Time sketch B  0.1271195411682129    | Time eigenvalues  0.0016944408416748047    | Time inverse diagonal  0.00028443336486816406    | Time tsqr  0.02452850341796875  | Time eigendecomposition  0.0017802715301513672    | Time matrix multiply for U_hat  0.0028438568115234375 
+
+
+
+
+Nystrom for l =  256  s =  1  and rotLevel =  0  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.203859672448924e-05  and spectral norm =  1.2256165692688895e-05
+Nystrom error 2 norm for rank  200  =  3.33875368876315e-06  and spectral norm =  3.3202451456354354e-06
+Nystrom error 2 norm for rank  300  =  1.7866124510390759e-06  and spectral norm =  1.7858443736990025e-06
+Nystrom error 2 norm for rank  400  =  9.094884980899794e-07  and spectral norm =  9.062903010324724e-07
+Nystrom error 2 norm for rank  500  =  3.995060216826758e-07  and spectral norm =  3.9673532578327733e-07
+Nystrom error 2 norm for rank  600  =  1.6511417966249045e-07  and spectral norm =  1.639081933188873e-07
+Nystrom error 2 norm for rank  700  =  8.190164637926907e-08  and spectral norm =  8.116805196503949e-08
+Nystrom error 2 norm for rank  800  =  4.827127658759623e-08  and spectral norm =  4.809020096306347e-08
+Nystrom error 2 norm for rank  900  =  3.2386243206734184e-08  and spectral norm =  3.219460253531068e-08
+Nystrom error 2 norm for rank  1000  =  2.3820901102463822e-08  and spectral norm =  2.3624335846640177e-08
+
+
+Overall time:  1.0404243469238281    | Time sketch C  0.7782261371612549    | Time sketch B  0.15462636947631836    | Time eigenvalues  0.007098674774169922    | Time inverse diagonal  0.0009951591491699219    | Time tsqr  0.08091330528259277  | Time eigendecomposition  0.007742881774902344    | Time matrix multiply for U_hat  0.010821342468261719 
+
+
+
+
+Nystrom for l =  256  s =  2  and rotLevel =  0  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.2504306412659796e-05  and spectral norm =  1.2942611927665138e-05
+Nystrom error 2 norm for rank  200  =  3.331697521370263e-06  and spectral norm =  3.3317002625105886e-06
+Nystrom error 2 norm for rank  300  =  1.8143092692483316e-06  and spectral norm =  1.796594688695528e-06
+Nystrom error 2 norm for rank  400  =  9.263808597877428e-07  and spectral norm =  9.269117061774328e-07
+Nystrom error 2 norm for rank  500  =  4.060472264299125e-07  and spectral norm =  4.031522196081375e-07
+Nystrom error 2 norm for rank  600  =  1.65577193077627e-07  and spectral norm =  1.648814404977724e-07
+Nystrom error 2 norm for rank  700  =  8.136858399366186e-08  and spectral norm =  8.055440375759645e-08
+Nystrom error 2 norm for rank  800  =  4.8237001931482e-08  and spectral norm =  4.782826748499098e-08
+Nystrom error 2 norm for rank  900  =  3.236323469292407e-08  and spectral norm =  3.204470763576768e-08
+Nystrom error 2 norm for rank  1000  =  2.3700150294203244e-08  and spectral norm =  2.350848680732759e-08
+
+
+Overall time:  1.0343215465545654    | Time sketch C  0.7814385890960693    | Time sketch B  0.14704656600952148    | Time eigenvalues  0.007039785385131836    | Time inverse diagonal  0.0009813308715820312    | Time tsqr  0.0792226791381836  | Time eigendecomposition  0.0077512264251708984    | Time matrix multiply for U_hat  0.010840415954589844 
+
+
+
+
+Nystrom for l =  256  s =  10  and rotLevel =  0  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.1967089662950366e-05  and spectral norm =  1.1956866375067037e-05
+Nystrom error 2 norm for rank  200  =  3.322134414134981e-06  and spectral norm =  3.3147940426396625e-06
+Nystrom error 2 norm for rank  300  =  1.7826271599797707e-06  and spectral norm =  1.7915142323453898e-06
+Nystrom error 2 norm for rank  400  =  9.187779290709075e-07  and spectral norm =  9.13266662480467e-07
+Nystrom error 2 norm for rank  500  =  3.8921086349095113e-07  and spectral norm =  3.9143062826293857e-07
+Nystrom error 2 norm for rank  600  =  1.6271440076963476e-07  and spectral norm =  1.6189135370630736e-07
+Nystrom error 2 norm for rank  700  =  8.029758104891526e-08  and spectral norm =  7.988879432187633e-08
+Nystrom error 2 norm for rank  800  =  4.7624123901830274e-08  and spectral norm =  4.741295586018787e-08
+Nystrom error 2 norm for rank  900  =  3.219783599601134e-08  and spectral norm =  3.208731998774753e-08
+Nystrom error 2 norm for rank  1000  =  2.3729487630273477e-08  and spectral norm =  2.3538420275172993e-08
+
+
+Overall time:  1.0863523483276367    | Time sketch C  0.8065533638000488    | Time sketch B  0.17260360717773438    | Time eigenvalues  0.0070612430572509766    | Time inverse diagonal  0.001010894775390625    | Time tsqr  0.0805978775024414  | Time eigendecomposition  0.0077970027923583984    | Time matrix multiply for U_hat  0.010727882385253906 
+
+
+
+
+Nystrom for l =  512  s =  1  and rotLevel =  0  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.3241817614738326e-05  and spectral norm =  1.3199884801910115e-05
+Nystrom error 2 norm for rank  200  =  3.5021921640840854e-06  and spectral norm =  3.4851328856669136e-06
+Nystrom error 2 norm for rank  300  =  1.6464515630607096e-06  and spectral norm =  1.6327297897634818e-06
+Nystrom error 2 norm for rank  400  =  7.946833310529049e-07  and spectral norm =  7.954986316582486e-07
+Nystrom error 2 norm for rank  500  =  4.3439805035330654e-07  and spectral norm =  4.3188769502820354e-07
+Nystrom error 2 norm for rank  600  =  2.050887927491772e-07  and spectral norm =  2.0361306478349661e-07
+Nystrom error 2 norm for rank  700  =  1.0156295284774278e-07  and spectral norm =  1.0137715706109271e-07
+Nystrom error 2 norm for rank  800  =  5.799956417115546e-08  and spectral norm =  5.765509468168461e-08
+Nystrom error 2 norm for rank  900  =  3.815254448191207e-08  and spectral norm =  3.7882731559351256e-08
+Nystrom error 2 norm for rank  1000  =  2.7486554008893955e-08  and spectral norm =  2.7226173386440638e-08
+
+
+Overall time:  1.6207654476165771    | Time sketch C  0.9551551342010498    | Time sketch B  0.24536609649658203    | Time eigenvalues  0.036969661712646484    | Time inverse diagonal  0.006348371505737305    | Time tsqr  0.2994961738586426  | Time eigendecomposition  0.04232907295227051    | Time matrix multiply for U_hat  0.035100460052490234 
+
+
+
+
+Nystrom for l =  512  s =  2  and rotLevel =  0  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.3174314970752536e-05  and spectral norm =  1.320170826830273e-05
+Nystrom error 2 norm for rank  200  =  3.496924695858929e-06  and spectral norm =  3.4712392645786336e-06
+Nystrom error 2 norm for rank  300  =  1.6511125463092042e-06  and spectral norm =  1.6521737361188021e-06
+Nystrom error 2 norm for rank  400  =  8.089460901340253e-07  and spectral norm =  8.008040742137403e-07
+Nystrom error 2 norm for rank  500  =  4.287935928829836e-07  and spectral norm =  4.258269205895643e-07
+Nystrom error 2 norm for rank  600  =  2.0355361381592526e-07  and spectral norm =  2.0350866752928898e-07
+Nystrom error 2 norm for rank  700  =  9.921198896439656e-08  and spectral norm =  9.895248990241065e-08
+Nystrom error 2 norm for rank  800  =  5.6945955954512615e-08  and spectral norm =  5.6575493127982e-08
+Nystrom error 2 norm for rank  900  =  3.794244853960228e-08  and spectral norm =  3.773295115152443e-08
+Nystrom error 2 norm for rank  1000  =  2.7309562316689754e-08  and spectral norm =  2.7079035267530845e-08
+
+
+Overall time:  1.6330456733703613    | Time sketch C  0.9647312164306641    | Time sketch B  0.24878621101379395    | Time eigenvalues  0.0366978645324707    | Time inverse diagonal  0.0062351226806640625    | Time tsqr  0.29792308807373047  | Time eigendecomposition  0.04359865188598633    | Time matrix multiply for U_hat  0.03507280349731445 
+
+
+
+
+Nystrom for l =  512  s =  10  and rotLevel =  0  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.2355652611834811e-05  and spectral norm =  1.242871701046295e-05
+Nystrom error 2 norm for rank  200  =  3.3962856306229997e-06  and spectral norm =  3.408733792087393e-06
+Nystrom error 2 norm for rank  300  =  1.5936755347862135e-06  and spectral norm =  1.5904657317401e-06
+Nystrom error 2 norm for rank  400  =  7.814081562337682e-07  and spectral norm =  7.77414233227835e-07
+Nystrom error 2 norm for rank  500  =  4.2625471815835526e-07  and spectral norm =  4.2462627921973513e-07
+Nystrom error 2 norm for rank  600  =  2.0230931788159128e-07  and spectral norm =  2.0091300200156008e-07
+Nystrom error 2 norm for rank  700  =  9.967946076965886e-08  and spectral norm =  9.868410190562729e-08
+Nystrom error 2 norm for rank  800  =  5.7343114409084656e-08  and spectral norm =  5.701391513713787e-08
+Nystrom error 2 norm for rank  900  =  3.720803433110929e-08  and spectral norm =  3.689974931315269e-08
+Nystrom error 2 norm for rank  1000  =  2.708456335710244e-08  and spectral norm =  2.6938489024596503e-08
+
+
+Overall time:  1.698251485824585    | Time sketch C  0.9980201721191406    | Time sketch B  0.27495741844177246    | Time eigenvalues  0.0377349853515625    | Time inverse diagonal  0.006322145462036133    | Time tsqr  0.3011167049407959  | Time eigendecomposition  0.0444486141204834    | Time matrix multiply for U_hat  0.03565096855163574 
+
+
+
+
+Nystrom for l =  64  s =  1  and rotLevel =  1  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.2064547488888359e-05  and spectral norm =  1.2204670014686785e-05
+Nystrom error 2 norm for rank  200  =  3.2524435652370785e-06  and spectral norm =  3.2401054893933884e-06
+Nystrom error 2 norm for rank  300  =  1.5402073002921056e-06  and spectral norm =  1.5315773218108323e-06
+Nystrom error 2 norm for rank  400  =  7.237631704501873e-07  and spectral norm =  7.317773713288744e-07
+Nystrom error 2 norm for rank  500  =  2.767445547732075e-07  and spectral norm =  2.757194034726109e-07
+Nystrom error 2 norm for rank  600  =  1.1080338597713895e-07  and spectral norm =  1.0989428481826518e-07
+Nystrom error 2 norm for rank  700  =  5.704440203420299e-08  and spectral norm =  5.661244172269139e-08
+Nystrom error 2 norm for rank  800  =  3.563115353947297e-08  and spectral norm =  3.536424742044809e-08
+Nystrom error 2 norm for rank  900  =  2.5497263437416457e-08  and spectral norm =  2.5307163094308157e-08
+Nystrom error 2 norm for rank  1000  =  1.9366965481615442e-08  and spectral norm =  1.9239100995015847e-08
+
+
+Overall time:  0.736091136932373    | Time sketch C  0.6403851509094238    | Time sketch B  0.08232808113098145    | Time eigenvalues  0.0006024837493896484    | Time inverse diagonal  0.00018167495727539062    | Time tsqr  0.011003255844116211  | Time eigendecomposition  0.0005352497100830078    | Time matrix multiply for U_hat  0.0010547637939453125 
+
+
+
+
+Nystrom for l =  64  s =  2  and rotLevel =  1  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.1916448371512301e-05  and spectral norm =  1.1976319183431677e-05
+Nystrom error 2 norm for rank  200  =  3.274261100389469e-06  and spectral norm =  3.2489836415481845e-06
+Nystrom error 2 norm for rank  300  =  1.5551828752007597e-06  and spectral norm =  1.5505122913144763e-06
+Nystrom error 2 norm for rank  400  =  7.37890643808043e-07  and spectral norm =  7.425554999804215e-07
+Nystrom error 2 norm for rank  500  =  2.749861752639616e-07  and spectral norm =  2.78808290823117e-07
+Nystrom error 2 norm for rank  600  =  1.1111966154894345e-07  and spectral norm =  1.1036312297681576e-07
+Nystrom error 2 norm for rank  700  =  5.7132154245220566e-08  and spectral norm =  5.710632113058091e-08
+Nystrom error 2 norm for rank  800  =  3.5815639619901e-08  and spectral norm =  3.556074047015491e-08
+Nystrom error 2 norm for rank  900  =  2.5485206104922476e-08  and spectral norm =  2.532412565944068e-08
+Nystrom error 2 norm for rank  1000  =  1.934188690424939e-08  and spectral norm =  1.9148716451053833e-08
+
+
+Overall time:  0.7527179718017578    | Time sketch C  0.6490907669067383    | Time sketch B  0.08780431747436523    | Time eigenvalues  0.0006465911865234375    | Time inverse diagonal  0.00019478797912597656    | Time tsqr  0.013314008712768555  | Time eigendecomposition  0.0005764961242675781    | Time matrix multiply for U_hat  0.0010905265808105469 
+
+
+
+
+Nystrom for l =  64  s =  10  and rotLevel =  1  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.1978364226565833e-05  and spectral norm =  1.1964411054422846e-05
+Nystrom error 2 norm for rank  200  =  3.3049149699468603e-06  and spectral norm =  3.3250453436409204e-06
+Nystrom error 2 norm for rank  300  =  1.5540132167111137e-06  and spectral norm =  1.5530901764458965e-06
+Nystrom error 2 norm for rank  400  =  7.265216025475999e-07  and spectral norm =  7.327175893761161e-07
+Nystrom error 2 norm for rank  500  =  2.821307003655576e-07  and spectral norm =  2.796490151637026e-07
+Nystrom error 2 norm for rank  600  =  1.1070473603144698e-07  and spectral norm =  1.1043447439157133e-07
+Nystrom error 2 norm for rank  700  =  5.728885151502802e-08  and spectral norm =  5.7374324616035593e-08
+Nystrom error 2 norm for rank  800  =  3.56637951657828e-08  and spectral norm =  3.541306661823384e-08
+Nystrom error 2 norm for rank  900  =  2.5531974383064663e-08  and spectral norm =  2.529066041734443e-08
+Nystrom error 2 norm for rank  1000  =  1.9384373708901448e-08  and spectral norm =  1.9263708262381885e-08
+
+
+Overall time:  0.7744836807250977    | Time sketch C  0.6588375568389893    | Time sketch B  0.0985555648803711    | Time eigenvalues  0.0005905628204345703    | Time inverse diagonal  0.00017714500427246094    | Time tsqr  0.014707326889038086  | Time eigendecomposition  0.0005393028259277344    | Time matrix multiply for U_hat  0.0010755062103271484 
+
+
+
+
+Nystrom for l =  128  s =  1  and rotLevel =  1  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.209037394062106e-05  and spectral norm =  1.2101725201924763e-05
+Nystrom error 2 norm for rank  200  =  3.5271360937963715e-06  and spectral norm =  3.526559351316654e-06
+Nystrom error 2 norm for rank  300  =  1.6908714680660017e-06  and spectral norm =  1.6813718498196432e-06
+Nystrom error 2 norm for rank  400  =  8.2903909339918e-07  and spectral norm =  8.247683777420269e-07
+Nystrom error 2 norm for rank  500  =  3.244726598854998e-07  and spectral norm =  3.2506279402375763e-07
+Nystrom error 2 norm for rank  600  =  1.3260986339302546e-07  and spectral norm =  1.3221779057535047e-07
+Nystrom error 2 norm for rank  700  =  6.626324674729003e-08  and spectral norm =  6.57186368230624e-08
+Nystrom error 2 norm for rank  800  =  4.065012026878443e-08  and spectral norm =  4.0514853448147515e-08
+Nystrom error 2 norm for rank  900  =  2.8135667540776735e-08  and spectral norm =  2.787999159836201e-08
+Nystrom error 2 norm for rank  1000  =  2.11315333062326e-08  and spectral norm =  2.096113193246727e-08
+
+
+Overall time:  0.8085641860961914    | Time sketch C  0.6727969646453857    | Time sketch B  0.10470890998840332    | Time eigenvalues  0.0016660690307617188    | Time inverse diagonal  0.0003204345703125    | Time tsqr  0.024396657943725586  | Time eigendecomposition  0.0018143653869628906    | Time matrix multiply for U_hat  0.0028600692749023438 
+
+
+
+
+Nystrom for l =  128  s =  2  and rotLevel =  1  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.1597897410291387e-05  and spectral norm =  1.1839835033415589e-05
+Nystrom error 2 norm for rank  200  =  3.4771731665401264e-06  and spectral norm =  3.4961302741378887e-06
+Nystrom error 2 norm for rank  300  =  1.646452070523364e-06  and spectral norm =  1.6375236320446166e-06
+Nystrom error 2 norm for rank  400  =  8.120491808860978e-07  and spectral norm =  8.072626667970522e-07
+Nystrom error 2 norm for rank  500  =  3.20693518776532e-07  and spectral norm =  3.181051891139407e-07
+Nystrom error 2 norm for rank  600  =  1.3081871647451747e-07  and spectral norm =  1.2980858362314035e-07
+Nystrom error 2 norm for rank  700  =  6.610058789304423e-08  and spectral norm =  6.574495908783308e-08
+Nystrom error 2 norm for rank  800  =  4.012586478355696e-08  and spectral norm =  3.98561694799903e-08
+Nystrom error 2 norm for rank  900  =  2.7887960667625653e-08  and spectral norm =  2.7665649802851912e-08
+Nystrom error 2 norm for rank  1000  =  2.098618546526726e-08  and spectral norm =  2.0856683319316083e-08
+
+
+Overall time:  0.8424668312072754    | Time sketch C  0.7002041339874268    | Time sketch B  0.11070871353149414    | Time eigenvalues  0.0016999244689941406    | Time inverse diagonal  0.00030732154846191406    | Time tsqr  0.02476811408996582  | Time eigendecomposition  0.0018801689147949219    | Time matrix multiply for U_hat  0.002897977828979492 
+
+
+
+
+Nystrom for l =  128  s =  10  and rotLevel =  1  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.1032373349084725e-05  and spectral norm =  1.138121496095728e-05
+Nystrom error 2 norm for rank  200  =  3.5186199883814814e-06  and spectral norm =  3.5026507113563827e-06
+Nystrom error 2 norm for rank  300  =  1.6545539303835231e-06  and spectral norm =  1.644995583036501e-06
+Nystrom error 2 norm for rank  400  =  8.207494097875124e-07  and spectral norm =  8.235490561434439e-07
+Nystrom error 2 norm for rank  500  =  3.2647447443505535e-07  and spectral norm =  3.2579368010746166e-07
+Nystrom error 2 norm for rank  600  =  1.3238840180160681e-07  and spectral norm =  1.3269990280050922e-07
+Nystrom error 2 norm for rank  700  =  6.680583287394998e-08  and spectral norm =  6.633618219589141e-08
+Nystrom error 2 norm for rank  800  =  4.067927984895997e-08  and spectral norm =  4.034240256924088e-08
+Nystrom error 2 norm for rank  900  =  2.8156353995094324e-08  and spectral norm =  2.805119507342507e-08
+Nystrom error 2 norm for rank  1000  =  2.121148707730822e-08  and spectral norm =  2.10491609416798e-08
+
+
+Overall time:  0.852630615234375    | Time sketch C  0.6953334808349609    | Time sketch B  0.12566542625427246    | Time eigenvalues  0.0016663074493408203    | Time inverse diagonal  0.00030303001403808594    | Time tsqr  0.02499103546142578  | Time eigendecomposition  0.0018422603607177734    | Time matrix multiply for U_hat  0.0028285980224609375 
+
+
+
+
+Nystrom for l =  256  s =  1  and rotLevel =  1  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.2284286960989577e-05  and spectral norm =  1.2415498764674343e-05
+Nystrom error 2 norm for rank  200  =  3.3524946192205536e-06  and spectral norm =  3.3378951104825997e-06
+Nystrom error 2 norm for rank  300  =  1.7958042720175519e-06  and spectral norm =  1.7835360242686117e-06
+Nystrom error 2 norm for rank  400  =  9.167926156308744e-07  and spectral norm =  9.103782483094114e-07
+Nystrom error 2 norm for rank  500  =  3.917831759131488e-07  and spectral norm =  3.937793698009326e-07
+Nystrom error 2 norm for rank  600  =  1.64569388892947e-07  and spectral norm =  1.6416039520971465e-07
+Nystrom error 2 norm for rank  700  =  8.155437966385861e-08  and spectral norm =  8.085542538904321e-08
+Nystrom error 2 norm for rank  800  =  4.755824406207256e-08  and spectral norm =  4.7285438325291195e-08
+Nystrom error 2 norm for rank  900  =  3.2269408958764495e-08  and spectral norm =  3.2099951771323293e-08
+Nystrom error 2 norm for rank  1000  =  2.3730219637718452e-08  and spectral norm =  2.354108895179902e-08
+
+
+Overall time:  1.0436303615570068    | Time sketch C  0.7830932140350342    | Time sketch B  0.15352892875671387    | Time eigenvalues  0.007155179977416992    | Time inverse diagonal  0.0009887218475341797    | Time tsqr  0.08050322532653809  | Time eigendecomposition  0.007592439651489258    | Time matrix multiply for U_hat  0.010768413543701172 
+
+
+
+
+Nystrom for l =  256  s =  2  and rotLevel =  1  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.246287406235061e-05  and spectral norm =  1.2860910284712381e-05
+Nystrom error 2 norm for rank  200  =  3.408801815880418e-06  and spectral norm =  3.410280494668788e-06
+Nystrom error 2 norm for rank  300  =  1.7939245241612695e-06  and spectral norm =  1.7897049996751774e-06
+Nystrom error 2 norm for rank  400  =  9.112959831459669e-07  and spectral norm =  9.144529406070906e-07
+Nystrom error 2 norm for rank  500  =  4.000298102002373e-07  and spectral norm =  4.029001017631665e-07
+Nystrom error 2 norm for rank  600  =  1.6511387394215869e-07  and spectral norm =  1.647092596922602e-07
+Nystrom error 2 norm for rank  700  =  8.189491535171063e-08  and spectral norm =  8.154051000272624e-08
+Nystrom error 2 norm for rank  800  =  4.7801010761723034e-08  and spectral norm =  4.782826854654418e-08
+Nystrom error 2 norm for rank  900  =  3.236910871902209e-08  and spectral norm =  3.208916465510903e-08
+Nystrom error 2 norm for rank  1000  =  2.3748800495195574e-08  and spectral norm =  2.3571052727779853e-08
+
+
+Overall time:  1.0290122032165527    | Time sketch C  0.7703793048858643    | Time sketch B  0.15387344360351562    | Time eigenvalues  0.006908893585205078    | Time inverse diagonal  0.0009832382202148438    | Time tsqr  0.07915687561035156  | Time eigendecomposition  0.00732421875    | Time matrix multiply for U_hat  0.01038503646850586 
+
+
+
+
+Nystrom for l =  256  s =  10  and rotLevel =  1  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.2088218875203245e-05  and spectral norm =  1.2241704253562985e-05
+Nystrom error 2 norm for rank  200  =  3.2652955308630414e-06  and spectral norm =  3.2581349374479387e-06
+Nystrom error 2 norm for rank  300  =  1.7304717544729557e-06  and spectral norm =  1.7163661939287617e-06
+Nystrom error 2 norm for rank  400  =  8.710567170406593e-07  and spectral norm =  8.691463053390888e-07
+Nystrom error 2 norm for rank  500  =  3.7667941677424874e-07  and spectral norm =  3.757617723578636e-07
+Nystrom error 2 norm for rank  600  =  1.5928906319849326e-07  and spectral norm =  1.5885062763729313e-07
+Nystrom error 2 norm for rank  700  =  7.920868335215266e-08  and spectral norm =  7.902385405551718e-08
+Nystrom error 2 norm for rank  800  =  4.684249842977001e-08  and spectral norm =  4.645289758764987e-08
+Nystrom error 2 norm for rank  900  =  3.192915482067195e-08  and spectral norm =  3.1724021215470236e-08
+Nystrom error 2 norm for rank  1000  =  2.355233730768707e-08  and spectral norm =  2.335896472623662e-08
+
+
+Overall time:  1.070901870727539    | Time sketch C  0.7960033416748047    | Time sketch B  0.1715085506439209    | Time eigenvalues  0.006868124008178711    | Time inverse diagonal  0.0009505748748779297    | Time tsqr  0.07751274108886719  | Time eigendecomposition  0.007443904876708984    | Time matrix multiply for U_hat  0.01061391830444336 
+
+
+
+
+Nystrom for l =  512  s =  1  and rotLevel =  1  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.3172111405081478e-05  and spectral norm =  1.3250160298478828e-05
+Nystrom error 2 norm for rank  200  =  3.4726069639491753e-06  and spectral norm =  3.4611273432491013e-06
+Nystrom error 2 norm for rank  300  =  1.6350076788995955e-06  and spectral norm =  1.6307236180829229e-06
+Nystrom error 2 norm for rank  400  =  7.929663013847845e-07  and spectral norm =  7.94893539510531e-07
+Nystrom error 2 norm for rank  500  =  4.286281351203423e-07  and spectral norm =  4.3275443480435095e-07
+Nystrom error 2 norm for rank  600  =  2.0597748747901112e-07  and spectral norm =  2.043117329709122e-07
+Nystrom error 2 norm for rank  700  =  1.0173896048842241e-07  and spectral norm =  1.007249444534372e-07
+Nystrom error 2 norm for rank  800  =  5.779187396221019e-08  and spectral norm =  5.744331627905822e-08
+Nystrom error 2 norm for rank  900  =  3.7748097280214886e-08  and spectral norm =  3.763277819993627e-08
+Nystrom error 2 norm for rank  1000  =  2.7331532533670044e-08  and spectral norm =  2.7162458377944433e-08
+
+
+Overall time:  1.652980089187622    | Time sketch C  0.9708118438720703    | Time sketch B  0.25709033012390137    | Time eigenvalues  0.03797340393066406    | Time inverse diagonal  0.006361722946166992    | Time tsqr  0.2998619079589844  | Time eigendecomposition  0.04423165321350098    | Time matrix multiply for U_hat  0.03664898872375488 
+
+
+
+
+Nystrom for l =  512  s =  2  and rotLevel =  1  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.2505029342605648e-05  and spectral norm =  1.3066795876022672e-05
+Nystrom error 2 norm for rank  200  =  3.4645859202140414e-06  and spectral norm =  3.451657035636739e-06
+Nystrom error 2 norm for rank  300  =  1.6212929858702371e-06  and spectral norm =  1.6271921918781133e-06
+Nystrom error 2 norm for rank  400  =  7.988552369164891e-07  and spectral norm =  7.946753726671181e-07
+Nystrom error 2 norm for rank  500  =  4.311676615279903e-07  and spectral norm =  4.3218598112730724e-07
+Nystrom error 2 norm for rank  600  =  2.0484842634395326e-07  and spectral norm =  2.0398505263432208e-07
+Nystrom error 2 norm for rank  700  =  9.9638357423747e-08  and spectral norm =  9.865270149837108e-08
+Nystrom error 2 norm for rank  800  =  5.7140386352134325e-08  and spectral norm =  5.6784416275406093e-08
+Nystrom error 2 norm for rank  900  =  3.7666501351713324e-08  and spectral norm =  3.741384324827974e-08
+Nystrom error 2 norm for rank  1000  =  2.7232283588345802e-08  and spectral norm =  2.7056188387612118e-08
+
+
+Overall time:  1.6437962055206299    | Time sketch C  0.9688272476196289    | Time sketch B  0.25405430793762207    | Time eigenvalues  0.036672353744506836    | Time inverse diagonal  0.006219148635864258    | Time tsqr  0.2985997200012207  | Time eigendecomposition  0.04381108283996582    | Time matrix multiply for U_hat  0.035611867904663086 
+
+
+
+
+Nystrom for l =  512  s =  10  and rotLevel =  1  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.3290596804769014e-05  and spectral norm =  1.325830709233282e-05
+Nystrom error 2 norm for rank  200  =  3.4885003925008966e-06  and spectral norm =  3.4813697231927697e-06
+Nystrom error 2 norm for rank  300  =  1.64303480471199e-06  and spectral norm =  1.6435085040104513e-06
+Nystrom error 2 norm for rank  400  =  8.087490002862152e-07  and spectral norm =  8.078004653992067e-07
+Nystrom error 2 norm for rank  500  =  4.4306871246972153e-07  and spectral norm =  4.4007707825058675e-07
+Nystrom error 2 norm for rank  600  =  2.0701621407420344e-07  and spectral norm =  2.0620656335499933e-07
+Nystrom error 2 norm for rank  700  =  1.0110841782367847e-07  and spectral norm =  1.0017585467316203e-07
+Nystrom error 2 norm for rank  800  =  5.744715712395019e-08  and spectral norm =  5.719498034330178e-08
+Nystrom error 2 norm for rank  900  =  3.794761655726677e-08  and spectral norm =  3.7558113221800816e-08
+Nystrom error 2 norm for rank  1000  =  2.7245706706861012e-08  and spectral norm =  2.710145037337827e-08
+
+
+Overall time:  1.7055723667144775    | Time sketch C  1.0047523975372314    | Time sketch B  0.27472376823425293    | Time eigenvalues  0.03741049766540527    | Time inverse diagonal  0.006212472915649414    | Time tsqr  0.30205631256103516  | Time eigendecomposition  0.044173479080200195    | Time matrix multiply for U_hat  0.03624320030212402 
+
+
+
+
+Nystrom for l =  64  s =  1  and rotLevel =  2  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.1919215720924248e-05  and spectral norm =  1.1967688436144921e-05
+Nystrom error 2 norm for rank  200  =  3.305259481502741e-06  and spectral norm =  3.284482363617174e-06
+Nystrom error 2 norm for rank  300  =  1.5712845539020946e-06  and spectral norm =  1.55730260066819e-06
+Nystrom error 2 norm for rank  400  =  7.408656170076884e-07  and spectral norm =  7.359634767180994e-07
+Nystrom error 2 norm for rank  500  =  2.755411147387575e-07  and spectral norm =  2.779645342647185e-07
+Nystrom error 2 norm for rank  600  =  1.1152328275953721e-07  and spectral norm =  1.119644607633479e-07
+Nystrom error 2 norm for rank  700  =  5.749688158342859e-08  and spectral norm =  5.7265764599196535e-08
+Nystrom error 2 norm for rank  800  =  3.5763911209228086e-08  and spectral norm =  3.545991639185714e-08
+Nystrom error 2 norm for rank  900  =  2.5475599229138645e-08  and spectral norm =  2.524081215617374e-08
+Nystrom error 2 norm for rank  1000  =  1.9389207452573058e-08  and spectral norm =  1.919717684205903e-08
+
+
+Overall time:  0.7383444309234619    | Time sketch C  0.6424174308776855    | Time sketch B  0.08202743530273438    | Time eigenvalues  0.0006091594696044922    | Time inverse diagonal  0.0001957416534423828    | Time tsqr  0.011430501937866211  | Time eigendecomposition  0.0005571842193603516    | Time matrix multiply for U_hat  0.0011065006256103516 
+
+
+
+
+Nystrom for l =  64  s =  2  and rotLevel =  2  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.224016649393505e-05  and spectral norm =  1.2253997739146862e-05
+Nystrom error 2 norm for rank  200  =  3.30943977559459e-06  and spectral norm =  3.3226113292065702e-06
+Nystrom error 2 norm for rank  300  =  1.5562342407431566e-06  and spectral norm =  1.5482818305088807e-06
+Nystrom error 2 norm for rank  400  =  7.367864521317901e-07  and spectral norm =  7.357217541247682e-07
+Nystrom error 2 norm for rank  500  =  2.780873866604155e-07  and spectral norm =  2.786420755027252e-07
+Nystrom error 2 norm for rank  600  =  1.1216440401929036e-07  and spectral norm =  1.118415955795642e-07
+Nystrom error 2 norm for rank  700  =  5.737512945993441e-08  and spectral norm =  5.687952498266642e-08
+Nystrom error 2 norm for rank  800  =  3.5871154408335685e-08  and spectral norm =  3.59321283555024e-08
+Nystrom error 2 norm for rank  900  =  2.551017990303081e-08  and spectral norm =  2.5329806771008402e-08
+Nystrom error 2 norm for rank  1000  =  1.9373024641920182e-08  and spectral norm =  1.922926152378072e-08
+
+
+Overall time:  0.7530269622802734    | Time sketch C  0.6510286331176758    | Time sketch B  0.08701395988464355    | Time eigenvalues  0.0005896091461181641    | Time inverse diagonal  0.0001971721649169922    | Time tsqr  0.012561321258544922  | Time eigendecomposition  0.0005464553833007812    | Time matrix multiply for U_hat  0.0010890960693359375 
+
+
+
+
+Nystrom for l =  64  s =  10  and rotLevel =  2  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.20692535611671e-05  and spectral norm =  1.2238896455532806e-05
+Nystrom error 2 norm for rank  200  =  3.2725052164147762e-06  and spectral norm =  3.2790324232564806e-06
+Nystrom error 2 norm for rank  300  =  1.567671146743056e-06  and spectral norm =  1.5576559457288173e-06
+Nystrom error 2 norm for rank  400  =  7.40168418602467e-07  and spectral norm =  7.375792401541766e-07
+Nystrom error 2 norm for rank  500  =  2.760110042993661e-07  and spectral norm =  2.7524509550002195e-07
+Nystrom error 2 norm for rank  600  =  1.1108507498153303e-07  and spectral norm =  1.1122495930177154e-07
+Nystrom error 2 norm for rank  700  =  5.67385893784654e-08  and spectral norm =  5.647677431523243e-08
+Nystrom error 2 norm for rank  800  =  3.563184167112217e-08  and spectral norm =  3.5325617062264864e-08
+Nystrom error 2 norm for rank  900  =  2.556575421350836e-08  and spectral norm =  2.5336692423896e-08
+Nystrom error 2 norm for rank  1000  =  1.936864582138126e-08  and spectral norm =  1.9195315028114266e-08
+
+
+Overall time:  0.7764589786529541    | Time sketch C  0.6600487232208252    | Time sketch B  0.10168266296386719    | Time eigenvalues  0.0005934238433837891    | Time inverse diagonal  0.00018858909606933594    | Time tsqr  0.012338876724243164  | Time eigendecomposition  0.00054168701171875    | Time matrix multiply for U_hat  0.0010647773742675781 
+
+
+
+
+Nystrom for l =  128  s =  1  and rotLevel =  2  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.1617784883351137e-05  and spectral norm =  1.182690841284535e-05
+Nystrom error 2 norm for rank  200  =  3.490068200386006e-06  and spectral norm =  3.4878326221806144e-06
+Nystrom error 2 norm for rank  300  =  1.6537772954721123e-06  and spectral norm =  1.6404469137816185e-06
+Nystrom error 2 norm for rank  400  =  8.152116797838946e-07  and spectral norm =  8.129015876527463e-07
+Nystrom error 2 norm for rank  500  =  3.245402306222566e-07  and spectral norm =  3.2473733320488636e-07
+Nystrom error 2 norm for rank  600  =  1.3013566027334095e-07  and spectral norm =  1.2982762440906355e-07
+Nystrom error 2 norm for rank  700  =  6.584234843824948e-08  and spectral norm =  6.547802746582407e-08
+Nystrom error 2 norm for rank  800  =  4.010679744098175e-08  and spectral norm =  3.97977875234877e-08
+Nystrom error 2 norm for rank  900  =  2.797091513806659e-08  and spectral norm =  2.773671851651528e-08
+Nystrom error 2 norm for rank  1000  =  2.1028666786808268e-08  and spectral norm =  2.0895705010281044e-08
+
+
+Overall time:  0.8093047142028809    | Time sketch C  0.6762702465057373    | Time sketch B  0.10150480270385742    | Time eigenvalues  0.001676321029663086    | Time inverse diagonal  0.0003173351287841797    | Time tsqr  0.02480912208557129  | Time eigendecomposition  0.0018682479858398438    | Time matrix multiply for U_hat  0.0028581619262695312 
+
+
+
+
+Nystrom for l =  128  s =  2  and rotLevel =  2  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.088512055661783e-05  and spectral norm =  1.0858453696320023e-05
+Nystrom error 2 norm for rank  200  =  3.4803041335288493e-06  and spectral norm =  3.4619304192141843e-06
+Nystrom error 2 norm for rank  300  =  1.6277536016841102e-06  and spectral norm =  1.6180558422040487e-06
+Nystrom error 2 norm for rank  400  =  8.090416310875025e-07  and spectral norm =  8.017092087821294e-07
+Nystrom error 2 norm for rank  500  =  3.136427291362255e-07  and spectral norm =  3.1515301032700583e-07
+Nystrom error 2 norm for rank  600  =  1.3101776808552637e-07  and spectral norm =  1.3078085720134616e-07
+Nystrom error 2 norm for rank  700  =  6.563567514060577e-08  and spectral norm =  6.520360029015145e-08
+Nystrom error 2 norm for rank  800  =  4.016995835348821e-08  and spectral norm =  3.98919074954253e-08
+Nystrom error 2 norm for rank  900  =  2.7822688511832592e-08  and spectral norm =  2.7658568601637958e-08
+Nystrom error 2 norm for rank  1000  =  2.101727753403173e-08  and spectral norm =  2.0840144358776594e-08
+
+
+Overall time:  0.8272454738616943    | Time sketch C  0.6855282783508301    | Time sketch B  0.10919690132141113    | Time eigenvalues  0.0016849040985107422    | Time inverse diagonal  0.00031757354736328125    | Time tsqr  0.025960922241210938  | Time eigendecomposition  0.0018031597137451172    | Time matrix multiply for U_hat  0.0027534961700439453 
+
+
+
+
+Nystrom for l =  128  s =  10  and rotLevel =  2  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.192836140282718e-05  and spectral norm =  1.1960832481767665e-05
+Nystrom error 2 norm for rank  200  =  3.469205617908345e-06  and spectral norm =  3.456678472026039e-06
+Nystrom error 2 norm for rank  300  =  1.6480030003473121e-06  and spectral norm =  1.6419790127651177e-06
+Nystrom error 2 norm for rank  400  =  8.16939862234402e-07  and spectral norm =  8.115349774171337e-07
+Nystrom error 2 norm for rank  500  =  3.157069935354226e-07  and spectral norm =  3.155246529153192e-07
+Nystrom error 2 norm for rank  600  =  1.2919941936861678e-07  and spectral norm =  1.2806154478027213e-07
+Nystrom error 2 norm for rank  700  =  6.490125481106077e-08  and spectral norm =  6.481368767016015e-08
+Nystrom error 2 norm for rank  800  =  3.9847805602915856e-08  and spectral norm =  3.951945340077541e-08
+Nystrom error 2 norm for rank  900  =  2.7749868268661485e-08  and spectral norm =  2.7604927302623965e-08
+Nystrom error 2 norm for rank  1000  =  2.087455632188235e-08  and spectral norm =  2.0688880725182522e-08
+
+
+Overall time:  0.8536481857299805    | Time sketch C  0.6990158557891846    | Time sketch B  0.12360930442810059    | Time eigenvalues  0.001641988754272461    | Time inverse diagonal  0.0003006458282470703    | Time tsqr  0.02455615997314453  | Time eigendecomposition  0.0017828941345214844    | Time matrix multiply for U_hat  0.002741098403930664 
+
+
+
+
+Nystrom for l =  256  s =  1  and rotLevel =  2  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.2101754093840777e-05  and spectral norm =  1.2007128913770945e-05
+Nystrom error 2 norm for rank  200  =  3.2371469148255853e-06  and spectral norm =  3.227110182513494e-06
+Nystrom error 2 norm for rank  300  =  1.7717877528576365e-06  and spectral norm =  1.7643175626680714e-06
+Nystrom error 2 norm for rank  400  =  8.978166218112706e-07  and spectral norm =  8.964299354584953e-07
+Nystrom error 2 norm for rank  500  =  3.8520914913357744e-07  and spectral norm =  3.87711953270894e-07
+Nystrom error 2 norm for rank  600  =  1.609894745886714e-07  and spectral norm =  1.6099443163134466e-07
+Nystrom error 2 norm for rank  700  =  8.013407259884278e-08  and spectral norm =  7.972818310528471e-08
+Nystrom error 2 norm for rank  800  =  4.721747868562163e-08  and spectral norm =  4.6787005722013034e-08
+Nystrom error 2 norm for rank  900  =  3.214976790999805e-08  and spectral norm =  3.1820643902504843e-08
+Nystrom error 2 norm for rank  1000  =  2.3721038044235614e-08  and spectral norm =  2.3494661393288506e-08
+
+
+Overall time:  1.0388352870941162    | Time sketch C  0.7833499908447266    | Time sketch B  0.1510763168334961    | Time eigenvalues  0.0070345401763916016    | Time inverse diagonal  0.0009546279907226562    | Time tsqr  0.07827162742614746  | Time eigendecomposition  0.00751948356628418    | Time matrix multiply for U_hat  0.010627985000610352 
+
+
+
+
+Nystrom for l =  256  s =  2  and rotLevel =  2  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.2374280393682462e-05  and spectral norm =  1.2310270320074207e-05
+Nystrom error 2 norm for rank  200  =  3.346854532696878e-06  and spectral norm =  3.3355114828350644e-06
+Nystrom error 2 norm for rank  300  =  1.814361198481783e-06  and spectral norm =  1.8125023301537684e-06
+Nystrom error 2 norm for rank  400  =  9.274976856653531e-07  and spectral norm =  9.213987248433887e-07
+Nystrom error 2 norm for rank  500  =  4.019658335829215e-07  and spectral norm =  4.0120950615239715e-07
+Nystrom error 2 norm for rank  600  =  1.6972180943716534e-07  and spectral norm =  1.685677203301072e-07
+Nystrom error 2 norm for rank  700  =  8.312159169853544e-08  and spectral norm =  8.254436002188708e-08
+Nystrom error 2 norm for rank  800  =  4.8451322211979165e-08  and spectral norm =  4.80497550957519e-08
+Nystrom error 2 norm for rank  900  =  3.2702175495270914e-08  and spectral norm =  3.2452708017116503e-08
+Nystrom error 2 norm for rank  1000  =  2.3843693770734697e-08  and spectral norm =  2.3748054150312196e-08
+
+
+Overall time:  1.0293388366699219    | Time sketch C  0.7725682258605957    | Time sketch B  0.1538541316986084    | Time eigenvalues  0.006877422332763672    | Time inverse diagonal  0.0009291172027587891    | Time tsqr  0.07729625701904297  | Time eigendecomposition  0.007418155670166016    | Time matrix multiply for U_hat  0.010395288467407227 
+
+
+
+
+Nystrom for l =  256  s =  10  and rotLevel =  2  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.1982420658537095e-05  and spectral norm =  1.2079522366269117e-05
+Nystrom error 2 norm for rank  200  =  3.267532049608657e-06  and spectral norm =  3.2507862385077367e-06
+Nystrom error 2 norm for rank  300  =  1.7611294846615636e-06  and spectral norm =  1.7519373361516496e-06
+Nystrom error 2 norm for rank  400  =  8.907998841862622e-07  and spectral norm =  8.859748347613408e-07
+Nystrom error 2 norm for rank  500  =  3.812422408541534e-07  and spectral norm =  3.81338290833944e-07
+Nystrom error 2 norm for rank  600  =  1.6114017195422736e-07  and spectral norm =  1.610718389710368e-07
+Nystrom error 2 norm for rank  700  =  7.988734497399466e-08  and spectral norm =  7.965401325248183e-08
+Nystrom error 2 norm for rank  800  =  4.685844368564914e-08  and spectral norm =  4.648462676103223e-08
+Nystrom error 2 norm for rank  900  =  3.214090103349434e-08  and spectral norm =  3.18570427065983e-08
+Nystrom error 2 norm for rank  1000  =  2.35873035718117e-08  and spectral norm =  2.3407789873052938e-08
+
+
+Overall time:  1.0695948600769043    | Time sketch C  0.7939541339874268    | Time sketch B  0.17023491859436035    | Time eigenvalues  0.007089138031005859    | Time inverse diagonal  0.0009751319885253906    | Time tsqr  0.0796663761138916  | Time eigendecomposition  0.007261753082275391    | Time matrix multiply for U_hat  0.010412454605102539 
+
+
+
+
+Nystrom for l =  512  s =  1  and rotLevel =  2  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.3290905820972453e-05  and spectral norm =  1.3316348228063776e-05
+Nystrom error 2 norm for rank  200  =  3.495843731563788e-06  and spectral norm =  3.4963796375935984e-06
+Nystrom error 2 norm for rank  300  =  1.6461913175624442e-06  and spectral norm =  1.6386013842162859e-06
+Nystrom error 2 norm for rank  400  =  8.119271029299633e-07  and spectral norm =  8.090454646825922e-07
+Nystrom error 2 norm for rank  500  =  4.4173027667621046e-07  and spectral norm =  4.412684271840575e-07
+Nystrom error 2 norm for rank  600  =  2.0843821229451736e-07  and spectral norm =  2.0761372712119703e-07
+Nystrom error 2 norm for rank  700  =  1.0320039520002074e-07  and spectral norm =  1.0246887774842015e-07
+Nystrom error 2 norm for rank  800  =  5.80865246942439e-08  and spectral norm =  5.792418083359015e-08
+Nystrom error 2 norm for rank  900  =  3.803326309243483e-08  and spectral norm =  3.8050669808692204e-08
+Nystrom error 2 norm for rank  1000  =  2.7484834903346448e-08  and spectral norm =  2.7296445711103308e-08
+
+
+Overall time:  1.668842077255249    | Time sketch C  0.9776926040649414    | Time sketch B  0.26383519172668457    | Time eigenvalues  0.03854703903198242    | Time inverse diagonal  0.006407499313354492    | Time tsqr  0.30025148391723633  | Time eigendecomposition  0.045449256896972656    | Time matrix multiply for U_hat  0.036658525466918945 
+
+
+
+
+Nystrom for l =  512  s =  2  and rotLevel =  2  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.3126505502834134e-05  and spectral norm =  1.3214674318318261e-05
+Nystrom error 2 norm for rank  200  =  3.510526683576533e-06  and spectral norm =  3.5008787183723217e-06
+Nystrom error 2 norm for rank  300  =  1.6376058097933198e-06  and spectral norm =  1.632162894593331e-06
+Nystrom error 2 norm for rank  400  =  8.089925096236746e-07  and spectral norm =  8.050616316480329e-07
+Nystrom error 2 norm for rank  500  =  4.321821587683184e-07  and spectral norm =  4.304513560483388e-07
+Nystrom error 2 norm for rank  600  =  2.060033291472499e-07  and spectral norm =  2.0508824780666191e-07
+Nystrom error 2 norm for rank  700  =  1.0030253486787293e-07  and spectral norm =  9.960010311308223e-08
+Nystrom error 2 norm for rank  800  =  5.654338946355219e-08  and spectral norm =  5.6237045170693716e-08
+Nystrom error 2 norm for rank  900  =  3.784342700405743e-08  and spectral norm =  3.7509486171949824e-08
+Nystrom error 2 norm for rank  1000  =  2.703097820913871e-08  and spectral norm =  2.6909892032889296e-08
+
+
+Overall time:  1.6549482345581055    | Time sketch C  0.9812026023864746    | Time sketch B  0.25730156898498535    | Time eigenvalues  0.03646230697631836    | Time inverse diagonal  0.0061779022216796875    | Time tsqr  0.2958552837371826  | Time eigendecomposition  0.04238128662109375    | Time matrix multiply for U_hat  0.03556680679321289 
+
+
+
+
+Nystrom for l =  512  s =  10  and rotLevel =  2  for experiment =  0
+jax is not available, falling back to numpy svd
+Nystrom error 2 norm for rank  100  =  1.3446098589554516e-05  and spectral norm =  1.3541163865472882e-05
+Nystrom error 2 norm for rank  200  =  3.5206503068207046e-06  and spectral norm =  3.50887204596981e-06
+Nystrom error 2 norm for rank  300  =  1.6491631180586173e-06  and spectral norm =  1.6539601404104565e-06
+Nystrom error 2 norm for rank  400  =  8.152368434086159e-07  and spectral norm =  8.154258737621023e-07
+Nystrom error 2 norm for rank  500  =  4.318588309663029e-07  and spectral norm =  4.2840809190240653e-07
+Nystrom error 2 norm for rank  600  =  2.0365141205524758e-07  and spectral norm =  2.0396090682371105e-07
+Nystrom error 2 norm for rank  700  =  1.0037399332397332e-07  and spectral norm =  9.993355218338109e-08
+Nystrom error 2 norm for rank  800  =  5.6806160755228556e-08  and spectral norm =  5.670241222528388e-08
+Nystrom error 2 norm for rank  900  =  3.764007034851832e-08  and spectral norm =  3.7475797407567335e-08
+Nystrom error 2 norm for rank  1000  =  2.7190168444223317e-08  and spectral norm =  2.6941063915992487e-08
+
+
+Overall time:  1.7184231281280518    | Time sketch C  1.0210297107696533    | Time sketch B  0.2723410129547119    | Time eigenvalues  0.037285804748535156    | Time inverse diagonal  0.006366729736328125    | Time tsqr  0.30084824562072754  | Time eigendecomposition  0.04404282569885254    | Time matrix multiply for U_hat  0.03650808334350586 
+
+
+
