@@ -17,3 +17,6 @@ GTAGS
 *.mat
 *.JPG
 *.pkl
+*.out
+*.DS_Store
+*.sh
