@@ -607,13 +607,13 @@ def create_A12(m,n, p = 1.2, r = 10):
     return A, "Polynomial decay diagonal matrix"
 
 
-def create_A13(m,n, p = 1.2, r = 10):
+def create_A13(m,n, p = 1.8, r = 10):
     '''
     Diagonal matrix with exponential decay
     '''
     A = np.zeros((m,n))
     diag = r*[1.0] # First r elements are 1
-    diag += [ 10**(-i*p) for i in range(r+1, n+1) ]
+    diag += [ 10**(-((i)*p)) for i in range(1, n - r + 1) ]
     np.fill_diagonal(A, diag)
     return A, "Exponential decay diagonal matrix"
 
@@ -622,12 +622,16 @@ def create_A14(m, n, p = 0.5, r = 250, procs = 64):
     Diagonal matrix with polynomial decay. The diagonal
     entries as scattered evenly for the amount of processors.
     '''
-    A = np.zeros((m,n))
+    A = np.zeros((m,n), dtype = np.float64)
     diag2 = r*[25.0] # First r elements are 1
-    diag2 += [ 25*(i - r)**(-p) for i in range(r+1, n+1) ]
+    diag2 += [ 25.0*(i - r)**(-p) for i in range(r+1, n+1) ]
     diag = n*[0]
     for k in range(procs):
-        diag[k*(m//procs):(k+1)*(m//procs) ] = [diag2[i] for i in range(k, n, procs)]
+        subdiag = [diag2[i] for i in range(k, n, procs)]
+        subdiag2 = []
+        for i in range(procs):
+            subdiag2 += [subdiag[j] for j in range(i, n//procs, procs)]
+        diag[k*(m//procs):(k+1)*(m//procs) ] = subdiag2
     np.fill_diagonal(A, diag)
     return A, "Scattered polynomial decay diagonal matrix"
 
@@ -638,9 +642,13 @@ def create_A15(m, n, p = 1.2, r = 250, procs = 2):
     '''
     A = np.zeros((m,n))
     diag2 = r*[1.0] # First r elements are 1
-    diag2 += [ 10**(-i*p) for i in range(r+1, n+1) ]
+    diag2 += [ 10**(-((i)*p)) for i in range(1, n - r + 1) ]
     diag = n*[0]
     for k in range(procs):
-        diag[k*(m//procs):(k+1)*(m//procs) ] = [diag2[i] for i in range(k, n, procs)]
+        subdiag = [diag2[i] for i in range(k, n, procs)]
+        subdiag2 = []
+        for i in range(procs):
+            subdiag2 += [subdiag[j] for j in range(i, n//procs, procs)]
+        diag[k*(m//procs):(k+1)*(m//procs) ] = subdiag2
     np.fill_diagonal(A, diag)
     return A, "Scattered exponential decay diagonal matrix"

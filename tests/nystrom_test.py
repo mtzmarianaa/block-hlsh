@@ -26,19 +26,22 @@ from mpi4py import MPI
 from src.block_hlsh.utils import blockPrint
 
 
-fName = "./data/Nystrom/nystrom_polynomial_14_1d_loc.json"
+fName = "./data/Nystrom/nystrom_exp_14_1d_loc.json"
 test = '1'
 verbose = True
 comm = MPI.COMM_WORLD
 rank = comm.Get_rank()
 size = comm.Get_size()
-n = 2**14 # Size of the matrix to test, 2^13 = 8192
-ls = [2**9]
-ss = [1]
-ranks = [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000]
-rotLevels = [0, 10, 200, 500, 1000] # Rotation levels to consider
-compute_gaussian = False # Just for first experiment
-nExp = 1 # Number experiments to do per random matrix, each time we generate a new random matrix (different seed)
+r = 64
+p = 3.0
+n = 2**13 # Size of the matrix to test, 2^13 = 8192
+# ls =[ 66, 68, 70, 72, 74, 76, 78, 80 ]
+ls = [50, 100, 150, 200, 250, 300, 350, 400, 450, 500, 550, 600, 650, 700, 750, 800]
+ss = [2]
+ranks = [l-6 for l in ls]
+rotLevels = [0, 2, 4, 8, 16, 32, 64] # Rotation levels to consider
+compute_gaussian = True # Just for first experiment
+nExp = 5 # Number experiments to do per random matrix, each time we generate a new random matrix (different seed)
 
 flag_p = False
 p_string = 'p' + str(size)
@@ -82,27 +85,60 @@ if rank == 0:
 A = np.zeros((n, n))
 desc = ''
 if rank == 0:
-    A, desc = create_A14(n, n, procs = size, r = n//(2**6), p = 1.5) # Generate the rbf transformed MNIST data set
+    A, desc = create_A14(n, n, procs = size, r = r, p = p) # Generate the rbf transformed MNIST data set
+    # A, dec = create_A1(n,n)
+    # A, dec = create_A13(n, n, p = p, r = r)
+    # A, dec = create_A15(n, n, p = p, r = r, procs = size)
+    # A, dec = create_A12( n, n, p = 1.5, r = r) # Polynomial diagonal matrix
+    # A, dec = np.eye(n), 'identity'
+    SA = np.sort( np.diag(A) )[::-1]
     data[test]['description'] = desc
     print("Starting with Gaussian Nystrom")
 
+comm.Barrier()
+
+mem_dec = {}
+svd_errors = np.zeros((2, len(ranks) ))
+if rank == 0:
+    mem_dec["A_decomposition"] = (np.eye(n), SA, np.eye(n))
+    # U, SA, VT = svd(A, full_matrices=False)
+    # mem_dec["A_decomposition"] = (U, SA, VT)
+    mem_dec["A_nuclear_norm"] = sqrt( np.sum(SA**2) )
+    mem_dec["A_spectral_norm"] = np.max(SA)
+    mem_dec["A_best_rank_k_nuclear_error"] = np.zeros((len(ranks), ))
+    mem_dec["A_best_rank_k_spectral_error"] = np.zeros((len(ranks), ))
+    for i in range(len(ranks)):
+        mem_dec["A_best_rank_k_nuclear_error"][i] = sqrt( np.sum(SA[ranks[i]:]**2) )/mem_dec["A_nuclear_norm"]
+        mem_dec["A_best_rank_k_spectral_error"][i] = SA[ranks[i]]/mem_dec["A_spectral_norm"]
+    svd_errors[0, :] = mem_dec["A_best_rank_k_spectral_error"]
+    svd_errors[1, :] = mem_dec["A_best_rank_k_nuclear_error"]
+comm.Barrier
+
 # Start with Gaussian, set compute_gaussian to false if not needed or already calculated
+
 if compute_gaussian:
     if rank == 0:
-        svd_errors = np.zeros((2, len(ls), len(ss), len(ranks) ))
-        gaussian_errors = np.zeros( (nExp, 2, len(ls), len(ss), len(ranks) ) )
-    for i2 in range(len(ls)):
-        for i3 in range(len(ss)):
-            for i1 in range(nExp):
+        gaussian_errors = np.zeros( (nExp, 2, len(ss), len(ranks) ) )
+    for i_ranks in range(len(ranks)):
+        for i_ss in range(len(ss)):
+            for i_exp in range(nExp):
                 comm.Barrier()
-                memorized_decompositions = run_nystrom( A, ls[i2], k = ranks,
-                s = ss[i3], sketching = 'gaussian', test_mode = True )
+                memorized_decompositions = run_nystrom( A, ls[i_ranks], 
+                                                       k = [ ranks[i_ranks] ],
+                                                       s = ss[i_ss], 
+                                                       sketching = 'gaussian', 
+                                                       test_mode = True, 
+                                                       memorized_decompositions = mem_dec,
+                                                       seedGlobal = 257 + i_exp*10,
+                                                       seedLocal = 166297 + i_exp*15 )
                 if rank == 0:
-                    gaussian_errors[i1, 0, i2, i3, :] = memorized_decompositions["A_rank_k_spectral_error"]
-                    gaussian_errors[i1, 1, i2, i3, :] = memorized_decompositions["A_rank_k_nuclear_error"]
+                    gaussian_errors[i_exp, 0, i_ss, i_ranks] = memorized_decompositions["A_rank_k_spectral_error"]
+                    gaussian_errors[i_exp, 1, i_ss, i_ranks] = memorized_decompositions["A_rank_k_nuclear_error"]
+                    # svd_errors[0, :] = memorized_decompositions["A_best_rank_k_spectral_error"]
+                    # svd_errors[1, :] = memorized_decompositions["A_best_rank_k_nuclear_error"]
     if rank == 0:
         # JSON friendly format
-        data[test]['svd_errors'] = svd_errors.tolist()
+        # data[test]['svd_errors'] = svd_errors.tolist()
         data[test]['gaussian'] = gaussian_errors.tolist()
 
 ##### NOW WITH THE BLOCK STRUCTURES
@@ -113,45 +149,39 @@ if rank == 0 and not flag_p:
 comm.Barrier()
 
 flag = False
-computeDeterministicErrors = False
 
 for i0 in range(len(rotLevels)):
     rotLevel = rotLevels[i0]
     if rank == 0:
-        errors_here = np.zeros( (nExp, 2, len(ls), len(ss), len(ranks) ) )
+        errors_here = np.zeros( (nExp, 2, len(ss), len(ranks) ) )
         if flag_p and 'rL' + str(rotLevel) in data[test][p_string].keys():
             flag = True
     comm.bcast(flag, root = 0)
     if flag:
         print("Already done this experiment with p = ", size, " and rotLevel = ", rotLevel)
         break
-    for i1 in range(nExp):
-        for i2 in range(len(ls)):
-            for i3 in range(len(ss)):
+    for i_exp in range(nExp):
+        for i_ranks in range(len(ranks)):
+            for i_ss in range(len(ss)):
                 if rank == 0:
-                    print("\nNystrom for l = ", ls[i2], " s = ", ss[i3], " and rotLevel = ", rotLevel, " for experiment = ", i1)
+                    print("\nNystrom for l = ", ls[i_ranks], " s = ", ss[i_ss], " and rotLevel = ", rotLevel, " for experiment = ", i_exp)
                 comm.Barrier()
-                if i1 == (nExp - 1) and i2 == (len(ls) - 1) and i3 == ( len(ss) - 1 ):
-                    computeDeterministicErrors = True
-                else:
-                    memorized_decompositions = []
-                memorized_decompositions = run_nystrom(A, ls[i2], k = ranks, s = ss[i3], 
+                memorized_decompositions = run_nystrom(A, ls[i_ranks], k = [ ranks[i_ranks] ], s = ss[i_ss], 
                                                         sketching = 'bhlsh', test_mode = True,
                                                         rotLevel = rotLevel,
-                                                        seedLocal = 166297, 
-                                                        seedGlobal = 257, 
-                                                        computeDeterministicErrors = computeDeterministicErrors)
+                                                        seedLocal = 166297 + i_exp*15, 
+                                                        seedGlobal = 257 + i_exp*20,
+                                                        memorized_decompositions = mem_dec)
                 if rank == 0:
-                    errors_here[i1, 0, i2, i3, :] = memorized_decompositions["A_rank_k_spectral_error"]
-                    errors_here[i1, 1, i2, i3, :] = memorized_decompositions["A_rank_k_nuclear_error"]
+                    errors_here[i_exp, 0, i_ss, i_ranks] = memorized_decompositions["A_rank_k_spectral_error"]
+                    errors_here[i_exp, 1, i_ss, i_ranks] = memorized_decompositions["A_rank_k_nuclear_error"]
+                    # svd_errors[0, :] = memorized_decompositions["A_best_rank_k_spectral_error"]
+                    # svd_errors[1, :] = memorized_decompositions["A_best_rank_k_nuclear_error"]
     if rank == 0:
         # JSON friedly format
         data[test][p_string ]['rL' + str(rotLevel) ] = errors_here.tolist()
         if 'svd_errors' not in data[test].keys():
             # Means that we don't have the best k rank approximation saved, we save it
-            svd_errors = np.zeros( (2, len(ranks) ) )
-            svd_errors[0, :] = memorized_decompositions["A_best_rank_k_spectral_error"]
-            svd_errors[1, :] = memorized_decompositions["A_best_rank_k_nuclear_error"]
             data[test]['svd_errors'] = svd_errors.tolist()
                 
 

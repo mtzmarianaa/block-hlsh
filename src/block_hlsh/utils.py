@@ -2,7 +2,7 @@ import numpy as np
 from numpy.linalg import norm
 import os
 import sys
-from math import floor
+from math import floor, sqrt
 import matplotlib as mpl
 
 # Utils

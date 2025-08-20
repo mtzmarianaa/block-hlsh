@@ -1,6 +1,6 @@
 import numpy as np
 import scipy
-from numpy.random import seed, random
+from numpy.random import random
 from math import sqrt
 from numpy.fft import fft
 from utils import fwht_mat
@@ -11,7 +11,7 @@ from random import sample, seed
 # Uses ray to be able to parallelize when possible
 
 
-def randHadamard(Ai: np.array, seedLocal: int = 166297, rotLevel = 3):
+def randHadamard(Ai: np.array, seedLocal: int = 166297, rotLevel = 0):
     '''
     Randomized Hadamard transform performed on the (sub)matrix Ai.
     This matrix is defined as:
@@ -27,16 +27,15 @@ def randHadamard(Ai: np.array, seedLocal: int = 166297, rotLevel = 3):
     :param seedLocal: local seed for the diagonal Rademacher matrix.
     '''
     r = Ai.shape[0]
-    seed(seedLocal)
-    D1 = np.array([1/sqrt(r) if random() < 0.5 else -1/sqrt(r) for _ in range(r)])
-    seed(seedLocal )
-    D2 = np.array([1 if random() < 0.5 else -1 for _ in range(r)])  
+    np.random.seed(seedLocal)
+    # D1 = np.array([1/sqrt(r) if random() < 0.5 else -1/sqrt(r) for _ in range(r)])
+    D1 = np.array( [1/sqrt(r) for _ in range(r)] )
     Ai = (Ai.T*D1).T
     if rotLevel >= 0:
         for k in range(rotLevel//2):
             Ai = randGivens(Ai, seedLocal = seedLocal + 1000*k)
             Ai = mixRows(Ai, seedLocal = seedLocal + 100*k)
-    C = fwht_mat( (D2*Ai.T).T )
+    C = fwht_mat( Ai )
     return C
 
 def randHadamardDouble(Ai: np.array, seedLocal: int = 166297, rotLevel = 3):
@@ -54,10 +53,10 @@ def randHadamardDouble(Ai: np.array, seedLocal: int = 166297, rotLevel = 3):
     :param seedLocal: local seed for the diagonal Rademacher matrix
     '''
     r = Ai.shape[0]
-    seed(seedLocal)
+    np.random.seed(seedLocal)
     D0 = np.array([1 if random() < 0.5 else -1 for _ in range(r)])
     Ai = (Ai.T*D0).T
-    seed(seedLocal + 243820)
+    np.random.seed(seedLocal + 243820)
     D1 = np.array([1 if random() < 0.5 else -1 for _ in range(r)])
     if rotLevel >= 1:
         Ai = mixRows(Ai, seedLocal = seedLocal + 1)
@@ -80,7 +79,7 @@ def randFourier(Ai: np.array, seedLocal: int = 166297):
     :param seedLocal: local seed for the diagonal Rademacher matrix
     '''
     r = Ai.shape[0]
-    seed(seedLocal)
+    np.random.seed(seedLocal)
     D = np.array([1 if random() < 0.5 else -1 for _ in range(r)])
     C = fft(D*Ai, norm = "ortho")
     return C
@@ -97,9 +96,9 @@ def randFourierDouble(Ai: np.array, seedLocal: int = 166297):
     :param seedLocal: local seed for the diagonal Rademacher matrix
     '''
     r = Ai.shape[0]
-    seed(seedLocal)
+    np.random.seed(seedLocal)
     D0 = np.array([1 if random() < 0.5 else -1 for _ in range(r)])
-    seed(seedLocal + 243820)
+    np.random.seed(seedLocal + 243820)
     D1 = np.array([1 if random() < 0.5 else -1 for _ in range(r)])
     C = D1*fft(D0*Ai, norm = "ortho")
     return C

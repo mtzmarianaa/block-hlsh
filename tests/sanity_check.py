@@ -32,22 +32,32 @@ from src.block_hlsh.sampling import *
 from src.block_hlsh.utils import wesAndersonColors
 import pdb
 
-n = 2**13 # Size of the matrix to test, 2^13 = 8192
-ls = [2**10]
+# n = 2**13 # Size of the matrix to test, 2^13 = 8192
+# ls = [2**10]
+n = 2**5
+ls = [2**3]
 ss = [1]
-ranks = [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000]
+# ranks = [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000]
+ranks = [2]
 rotLevels = [0, 100, 200] # Rotation levels to consider
 cWA = wesAndersonColors() # Wes Anderson color pallete
 colsRotLevs = [ cWA[0], cWA[2], cWA[4], cWA[6], cWA[10], cWA[11] ] # Warms
 colG = cWA[20] # Blue
 
-A_rot0, desc = create_A14(n, n, procs = 2, r = 2**9, p = 1.5)
-A_rot10, _ = create_A14(n, n, procs = 2, r = 2**9, p = 1.5)
-A_rot20, _ = create_A14(n, n, procs = 2, r = 2**9, p = 1.5)
-A_rot50, _ = create_A14(n, n, procs = 2, r = 2**9, p = 1.5)
-A_rot100, _ = create_A14(n, n, procs = 2, r = 2**9, p = 1.5)
-A_rot200, _ = create_A14(n, n, procs = 2, r = 2**9, p = 1.5)
-A_rot1000, _ = create_A14(n, n, procs = 2, r = 2**9, p = 1.5)
+# A_rot0, desc = create_A14(n, n, procs = 2, r = 2**9, p = 1.5)
+# A_rot10, _ = create_A14(n, n, procs = 2, r = 2**9, p = 1.5)
+# A_rot20, _ = create_A14(n, n, procs = 2, r = 2**9, p = 1.5)
+# A_rot50, _ = create_A14(n, n, procs = 2, r = 2**9, p = 1.5)
+# A_rot100, _ = create_A14(n, n, procs = 2, r = 2**9, p = 1.5)
+# A_rot200, _ = create_A14(n, n, procs = 2, r = 2**9, p = 1.5)
+# A_rot1000, _ = create_A14(n, n, procs = 2, r = 2**9, p = 1.5)
+A_rot0, desc = np.eye(n), 'Identity'
+A_rot10, _ = np.eye(n), 'Identity'
+A_rot20, _ = np.eye(n), 'Identity'
+A_rot50, _ = np.eye(n), 'Identity'
+A_rot100, _ = np.eye(n), 'Identity'
+A_rot200, _ = np.eye(n), 'Identity'
+A_rot1000, _ = np.eye(n), 'Identity'
 
 SA = np.sort( np.diag(A_rot0) )[::-1]  # Singular values of the original matrix
 
@@ -121,14 +131,15 @@ for k in range(1000//2):
 # plt.show()
 
 # Lets have the same sampling matrix for all
-S = s_hashing(l = ls[0], r = n//2, s = 2, seedGlobal = 257)
+# S = s_hashing(l = ls[0], r = n//2, s = 2, seedGlobal = 257)
+S = np.eye(ls[0], n//2)
 
 C_G = (G@A_rot0.T).T  # Gaussian Nystrom approximation
 
 A_rot0_0 = A_rot0[0:n//2, :]
 locH_0 = randHadamard(A_rot0_0, seedLocal = 166297 + 0, rotLevel = 0)
 A_rot0_1 = A_rot0[n//2:, :]
-locH_1 = randHadamard(A_rot0_0, seedLocal = 166297 + 1, rotLevel = 0)
+locH_1 = randHadamard(A_rot0_1, seedLocal = 166297 + 1, rotLevel = 0)
 A_had = locH_0 + locH_1
 C_0 = (S@A_had).T
 
