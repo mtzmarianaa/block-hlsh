@@ -24,7 +24,7 @@ from src.block_hlsh.utils import wesAndersonColors
 cWA = wesAndersonColors() # Wes Anderson color pallete
 colsRotLevs = [ cWA[0], cWA[2], cWA[4], cWA[6], cWA[10], cWA[11] ] # Warms
 
-inName = "nystrom_polynomial_13_1d"  # Name of the input file to read
+inName = "nystrom_poly_13_1d_loc"  # Name of the input file to read
 
 # Read data
 filePathIn = "./data/Nystrom/" + inName + ".json"
@@ -37,9 +37,26 @@ ls = data['ls']
 ss = data['ss']
 ranks = np.array(data['ranks'])
 tests = data['tests']
-rotLevs = data['rotLevs']
+# rotLevs = data['rotLevs']
+rotLevs = [0, 2, 4, 8, 16] # Rotation levels to consider
 
-pTest = ['p2']
+
+pTest = ['2', '4', '8']
+
+# Get max and min for the plots
+maxPlot = 1.0
+minPlot = 1.0
+for test in tests:
+    dataHere = data[str(test)]  # Local subdict
+    svd_errors = np.array( dataHere['svd_errors'] ) # Best rank k approximation via svd
+    for i1 in range(len(pTest)):
+        p = 'p' + pTest[i1]
+        dataHereP = dataHere[p]
+        for i_s in range(len(ss)):
+            dataAllR_all = np.array( [ dataHere[p][ 'rL' + str(rotL) ] for rotL in rotLevs ] )
+            dataAllR = np.median(dataAllR_all, axis = 1)
+            maxPlot = 1.25*max( max(maxPlot, np.max(dataAllR)), np.max(svd_errors) )
+            minPlot = 0.25*min( min(minPlot, np.min(dataAllR[dataAllR > 0]) ), np.min(svd_errors) )
 
 for test in tests:
     dataHere = data[str(test)]  # Local subdict
@@ -48,17 +65,19 @@ for test in tests:
     svd_errors_spectral = svd_errors[0, :]
     svd_errors_fro = svd_errors[1, :]
     for i1 in range(len(pTest)):
-        p = pTest[i1]
+        p = 'p' + pTest[i1]
         dataHereP = dataHere[p]
         for i_s in range(len(ss)):
             s = ss[i_s]
-            dataAllR = np.array( [ dataHere[p][ 'rL' + str(rotL) ] for rotL in rotLevs ] )
-            dataAllR = np.mean(dataAllR, axis = 1)
-            maxPlot = 1.1*np.max(dataAllR)
-            minPlot = 0.5*np.min(dataAllR[dataAllR > 0])
+            dataAllR_all = np.array( [ dataHere[p][ 'rL' + str(rotL) ] for rotL in rotLevs ] )
+            dataAllR = np.median(dataAllR_all, axis = 1)
+            dataAllR_std = np.std(dataAllR_all, axis = 1)
+            # maxPlot = 1.25*max( np.max(dataAllR), np.max(svd_errors) )
+            # minPlot = 0.25*min( np.min(dataAllR[dataAllR > 0]), np.min(svd_errors) )
             # Plot for 2 norm error
+            # Without error bars
             plt.figure()
-            for i_rot in range(len(rotLevs)):
+            for i_rot in range(len(rotLevs)-1):
                 dataPlotHere = dataAllR[i_rot, 0, i_s, :]
                 plt.plot( ranks[dataPlotHere > 0], dataPlotHere[dataPlotHere > 0],
                         label =  '$\Psi_{ ' + str(rotLevs[i_rot]) + ' }$',
@@ -71,11 +90,36 @@ for test in tests:
             plt.ylabel('Relative 2 norm error')
             plt.ylim(minPlot, maxPlot)
             plt.yscale('log')
-            # plt.savefig(pathPlots + '2normError_p' + p + '_l' + str(l) + '_s' + str(s) + '.png', dpi = 400)
+            plt.title("Relative 2-norm error $p = " + pTest[i1] + "$, $s = " + str(s) + "$")
+            plt.savefig(pathPlots + '2normError_p' + pTest[i1] + '_s' + str(s) + '.png', dpi = 400)
+            # With error bars
+            plt.figure()
+            for i_rot in range(len(rotLevs)-1):
+                dataPlotHere = dataAllR[i_rot, 0, i_s, :]
+                plt.plot( ranks[dataPlotHere > 0], dataPlotHere[dataPlotHere > 0],
+                        label =  '$\Psi_{ ' + str(rotLevs[i_rot]) + ' }$',
+                        color = colsRotLevs[i_rot],
+                        marker = '+' )
+                plt.errorbar( ranks[dataPlotHere>0],  
+                        dataPlotHere[dataPlotHere > 0],
+                        yerr = dataAllR_std[i_rot, 0, i_s, :][dataPlotHere > 0],
+                        fmt = 'none', ecolor = colsRotLevs[i_rot], alpha = 0.8, 
+                        elinewidth = 1.0, capsize = 1.5 )
+            plt.plot( ranks, svd_errors_spectral, color = 'black', marker = 'o', alpha = 0.5, linewidth = 1.5,
+                        label = 'Best rank $k$ via SVD' )
+            plt.legend()
+            plt.xlabel('Rank $k$')
+            plt.ylabel('Relative 2 norm error')
+            plt.ylim(minPlot, maxPlot)
+            plt.yscale('log')
+            plt.title("Relative 2-norm error $p = " + pTest[i1] + "$, $s = " + str(s) + "$")
+            plt.savefig(pathPlots + '2normError_bars_p' + pTest[i1] + '_s' + str(s) + '.png', dpi = 400)
+
 
             # Plot for frobenius norm error
+            # Without error bars
             plt.figure()
-            for i_rot in range(len(rotLevs)):
+            for i_rot in range(len(rotLevs)-1):
                 dataPlotHere = dataAllR[i_rot, 1, i_s, :]
                 plt.plot( ranks[dataPlotHere > 0], dataPlotHere[dataPlotHere > 0],
                         label =  '$\Psi_{ ' + str(rotLevs[i_rot]) + ' }$',
@@ -88,5 +132,29 @@ for test in tests:
             plt.ylabel('Relative Frobenius error')
             plt.ylim(minPlot, maxPlot)
             plt.yscale('log')
-            # plt.savefig(pathPlots + 'froError_p' + p + '_l' + str(l) + '_s' + str(s) + '.png', dpi = 400)
+            plt.title("Relative Frobenius norm error $p = " + pTest[i1] + "$, $s = " + str(s) + "$")
+            plt.savefig(pathPlots + 'froError_p' + pTest[i1] + '_s' + str(s) + '.png', dpi = 400)
+            # With error bars
+            plt.figure()
+            for i_rot in range(len(rotLevs)-1):
+                dataPlotHere = dataAllR[i_rot, 1, i_s, :]
+                plt.plot( ranks[dataPlotHere > 0], dataPlotHere[dataPlotHere > 0],
+                        label =  '$\Psi_{ ' + str(rotLevs[i_rot]) + ' }$',
+                        color = colsRotLevs[i_rot],
+                        marker = '+' )
+                plt.errorbar( ranks[dataPlotHere>0], 
+                        dataPlotHere[dataPlotHere > 0],
+                        yerr = dataAllR_std[i_rot, 1, i_s, :][dataPlotHere > 0],
+                        fmt = 'none', ecolor = colsRotLevs[i_rot], alpha = 0.8, 
+                        elinewidth = 1.0, capsize = 1.5 )
+            plt.plot( ranks, svd_errors_fro, color = 'black', marker = 'o', alpha = 0.5, linewidth = 1.5,
+                        label = 'Best rank $k$ via SVD' )
+            plt.legend()
+            plt.xlabel('Rank $k$')
+            plt.ylabel('Relative Frobenius error')
+            plt.ylim(minPlot, maxPlot)
+            plt.yscale('log')
+            plt.title("Relative Frobenius norm error $p = " + pTest[i1] + "$, $s = " + str(s) + "$")
+            plt.savefig(pathPlots + 'froError_bars_p' + pTest[i1] + '_s' + str(s) + '.png', dpi = 400)
+
 
