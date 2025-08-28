@@ -32,13 +32,13 @@ verbose = True
 comm = MPI.COMM_WORLD
 rank = comm.Get_rank()
 size = comm.Get_size()
-r = 128
+r = 100
 p = 3.0
-n = 2**14 # Size of the matrix to test, 2^13 = 8192
+n = 2**13 # Size of the matrix to test, 2^13 = 8192
 # ls =[ 66, 68, 70, 72, 74, 76, 78, 80 ]
 ls = [50, 100, 150, 200, 250, 300, 350, 400, 450, 500, 550, 600, 650, 700, 750, 800]
-ss = [2]
-ranks = [l-6 for l in ls]
+ss = [8]
+ranks = [l-10 for l in ls]
 rotLevels = [0, 2, 4, 8, 16, 32, 64] # Rotation levels to consider
 compute_gaussian = False # Just for first experiment
 nExp = 5 # Number experiments to do per random matrix, each time we generate a new random matrix (different seed)
