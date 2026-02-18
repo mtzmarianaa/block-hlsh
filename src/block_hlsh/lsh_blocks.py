@@ -1,10 +1,10 @@
 import numpy as np
-import scipy
-from numpy.random import random
 from math import sqrt
 from numpy.fft import fft
-from utils import fwht_mat
-from random import sample, seed
+try:
+    from .utils import fwht_mat
+except ImportError:  # Support direct module execution during local debugging.
+    from utils import fwht_mat
 
 
 # Different subblocks of the LSH class of preconditioners
@@ -27,9 +27,9 @@ def randHadamard(Ai: np.array, seedLocal: int = 166297, rotLevel = 0):
     :param seedLocal: local seed for the diagonal Rademacher matrix.
     '''
     r = Ai.shape[0]
-    np.random.seed(seedLocal)
-    # D1 = np.array([1/sqrt(r) if random() < 0.5 else -1/sqrt(r) for _ in range(r)])
-    D1 = np.array( [1/sqrt(r) for _ in range(r)] )
+    rng = np.random.default_rng(seedLocal)
+    D1 = np.where(rng.random(r) < 0.5, 1/sqrt(r), -1/sqrt(r))
+    # D1 = np.array([1/sqrt(r) for _ in range(r)])
     Ai = (Ai.T*D1).T
     if rotLevel >= 0:
         for k in range(rotLevel//2):
@@ -53,11 +53,11 @@ def randHadamardDouble(Ai: np.array, seedLocal: int = 166297, rotLevel = 3):
     :param seedLocal: local seed for the diagonal Rademacher matrix
     '''
     r = Ai.shape[0]
-    np.random.seed(seedLocal)
-    D0 = np.array([1 if random() < 0.5 else -1 for _ in range(r)])
+    rng0 = np.random.default_rng(seedLocal)
+    D0 = np.where(rng0.random(r) < 0.5, 1.0, -1.0)
     Ai = (Ai.T*D0).T
-    np.random.seed(seedLocal + 243820)
-    D1 = np.array([1 if random() < 0.5 else -1 for _ in range(r)])
+    rng1 = np.random.default_rng(seedLocal + 243820)
+    D1 = np.where(rng1.random(r) < 0.5, 1.0, -1.0)
     if rotLevel >= 1:
         Ai = mixRows(Ai, seedLocal = seedLocal + 1)
     if rotLevel >= 2:
@@ -79,8 +79,8 @@ def randFourier(Ai: np.array, seedLocal: int = 166297):
     :param seedLocal: local seed for the diagonal Rademacher matrix
     '''
     r = Ai.shape[0]
-    np.random.seed(seedLocal)
-    D = np.array([1 if random() < 0.5 else -1 for _ in range(r)])
+    rng = np.random.default_rng(seedLocal)
+    D = np.where(rng.random(r) < 0.5, 1.0, -1.0)
     C = fft(D*Ai, norm = "ortho")
     return C
 
@@ -96,10 +96,10 @@ def randFourierDouble(Ai: np.array, seedLocal: int = 166297):
     :param seedLocal: local seed for the diagonal Rademacher matrix
     '''
     r = Ai.shape[0]
-    np.random.seed(seedLocal)
-    D0 = np.array([1 if random() < 0.5 else -1 for _ in range(r)])
-    np.random.seed(seedLocal + 243820)
-    D1 = np.array([1 if random() < 0.5 else -1 for _ in range(r)])
+    rng0 = np.random.default_rng(seedLocal)
+    D0 = np.where(rng0.random(r) < 0.5, 1.0, -1.0)
+    rng1 = np.random.default_rng(seedLocal + 243820)
+    D1 = np.where(rng1.random(r) < 0.5, 1.0, -1.0)
     C = D1*fft(D0*Ai, norm = "ortho")
     return C
 
@@ -115,9 +115,10 @@ def randGivens(Bi: np.array, seedLocal: int = 166297, inplace = False):
         B_i = Bi
     a = np.arange(0, r, 2)
     b = np.arange(1, r, 2)
+    rng = np.random.default_rng(seedLocal)
+    thetas = rng.uniform(0.0, 2 * np.pi, size=r//2)
     for i in range(r//2):
-        np.random.seed(seedLocal + i)
-        theta = np.random.uniform(0, 2*np.pi)
+        theta = thetas[i]
         c, s = np.cos(theta), np.sin(theta)
         rowA = np.copy( B_i[a[i], :] )
         rowB = np.copy( B_i[b[i], :])
@@ -125,7 +126,7 @@ def randGivens(Bi: np.array, seedLocal: int = 166297, inplace = False):
         B_i[b[i], :] = -s*rowA + c*rowB
     return B_i
 
-def mixRows(Bi: np.array, seedLocal: 112, inplace = False):
+def mixRows(Bi: np.array, seedLocal: int = 112, inplace = False):
     '''
     Given Bi, an r x n matrix we return a matrix B_i which has the 
     same rows as Bi but in random locations. Equivalent to R Bi, where
@@ -136,10 +137,9 @@ def mixRows(Bi: np.array, seedLocal: 112, inplace = False):
         B_i = np.copy(Bi)
     else:
         B_i = Bi
-    seed(seedLocal)
-    R = sample(range(r), r)
+    rng = np.random.default_rng(seedLocal)
+    R = rng.permutation(r)
     return B_i[R, :]
-
 
 
 

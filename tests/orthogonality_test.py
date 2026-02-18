@@ -43,7 +43,8 @@ U8: blocks of the left singular values of the MNIST data set, blocks scaled and 
 comm = MPI.COMM_WORLD
 rank = comm.Get_rank()
 size = comm.Get_size()
-m, n = (2**11)*4, (2**7)*4
+# m, n = (2**11)*4, (2**7)*4
+m, n = 2**16, 2**7 # Small size
 r = int(m/size)
 pathPlots = "/Users/mmartine/Library/Mobile Documents/com~apple~CloudDocs/Documents/Documents - Mariana’s MacBook Pro/EPFL/Block HRHT/Figures/ExperimentsLeverageScores/"
 

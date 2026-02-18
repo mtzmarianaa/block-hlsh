@@ -1,4 +1,6 @@
-### Plot results from Nystrom testing
+### Plot results from Nystrom testing. Here we plot the errors in 2 and Frobenius norm
+### against the rank k of the approximation. One line per rotation level, one plot per 
+### number of processors and subsampling level (s)
 
 import os
 import sys
@@ -14,7 +16,7 @@ sys.path.append(PROJECT_PATH)
 sys.path.append(SOURCE_PATH)
 sys.path.append(SCRIPTS_PATH)
 pathPlots = "/Users/mmartine/Library/Mobile Documents/com~apple~CloudDocs/Documents/"
-pathPlots += "Documents - Mariana’s MacBook Pro/EPFL/Block HRHT/Figures/diagPoly/1D/14/"
+pathPlots += "Documents - Mariana’s MacBook Pro/EPFL/Block HRHT/Figures/MNIST/1D/13/"
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -24,9 +26,9 @@ from src.block_hlsh.utils import wesAndersonColors
 cWA = wesAndersonColors() # Wes Anderson color pallete
 colsRotLevs = [ cWA[0], cWA[2], cWA[4], cWA[6], cWA[10], cWA[11] ] # Warms
 
-inName = "nystrom_poly_14_1d_s8_r64"  # Name of the input file to read
-maxPlot = 30.0
-minPlot = 1e-10
+inName = "nystrom_mnist_13_1d_s8"  # Name of the input file to read
+maxPlot = 1e-4
+minPlot = 1e-8
 titles = False
 
 # Read data
@@ -44,7 +46,7 @@ tests = data['tests']
 rotLevs = [0, 2, 8] # Rotation levels to consider
 
 
-pTest = ['8', '16', '32', '64']
+pTest = ['8', '16', '32']
 
 # Get max and min for the plots if needed
 if maxPlot == 'auto' or minPlot == 'auto':
@@ -87,7 +89,7 @@ for test in tests:
                 dataPlotHere = dataAllR[i_rot, 0, i_s, :]
                 max_rank = max(max_rank, np.where(dataPlotHere > 0)[0][-1])
                 plt.plot( ranks[dataPlotHere > 0], dataPlotHere[dataPlotHere > 0],
-                        label =  '$\Psi_{ ' + str(rotLevs[i_rot]) + ' }$',
+                        label =  '$\Psi_{ ' + str(rotLevs[i_rot]//2) + ' }$',
                         color = colsRotLevs[i_rot],
                         marker = '+' )
             max_rank = min(max_rank + 1, len(ranks))
@@ -132,7 +134,7 @@ for test in tests:
             for i_rot in range(len(rotLevs)):
                 dataPlotHere = dataAllR[i_rot, 1, i_s, :]
                 plt.plot( ranks[dataPlotHere > 0], dataPlotHere[dataPlotHere > 0],
-                        label =  '$\Psi_{ ' + str(rotLevs[i_rot]) + ' }$',
+                        label =  '$\Psi_{ ' + str(rotLevs[i_rot]//2) + ' }$',
                         color = colsRotLevs[i_rot],
                         marker = '+' )
             plt.plot( ranks[0:max_rank], svd_errors_fro[0:max_rank], color = 'black', marker = 'o', alpha = 0.5, linewidth = 1.5,

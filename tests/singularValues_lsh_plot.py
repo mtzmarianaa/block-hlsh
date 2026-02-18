@@ -49,9 +49,11 @@ tests = data.pop('tests')
 rotLevs = data.pop('rotLevs') # integers
 cWA = wesAndersonColors() # Wes Anderson color pallete
 colsRotLevs = [ cWA[0], cWA[2], cWA[4], cWA[6], cWA[10], cWA[11] ] # Warms
+markersRotLevs = ['o', '+', 'X', 'd', '*']
 colsProcs = [cWA[20], cWA[21], cWA[22], cWA[23], cWA[26], cWA[28], cWA[29]]
+linestyleProcs = ['-', '--', '-.', ':']
 oneS = n*[1]
-maxP = 64 # Maximum number of processors considered
+maxP = 8 # Maximum number of processors considered
 rangeN = np.arange(n)
 # We're just left with the subdictionaries of the matrices
 listMat = list(data.keys())
@@ -60,17 +62,16 @@ descChosen = [data[c]['description'] for c in matsChosen] # Description of the c
 # rowsTitles = ['$\| U - \Psi_{j}U \|_{2} $', '$\sigma_{\min} ( \Psi_{5}U ) $', 
 #               '$ \sigma_{i}( \Psi_{0}U ) $', '$ \sigma_{i}( \Psi_{1}U ) $',
 #               '$ \sigma_{i}( \Psi_{3}U ) $', '$ \sigma_{i}( \Psi_{5}U ) $'] # OPTION 1
-rowsTitles = ['$\| U - \Psi_{j}U \|_{2} $', '$\kappa ( \Psi_{5}U ) $', 
-              '$ \sigma_{i}( \Psi_{0}U ) $', '$ \sigma_{i}( \Psi_{1}U ) $',
-              '$ \sigma_{i}( \Psi_{3}U ) $', '$ \sigma_{i}( \Psi_{5}U ) $'] # OPTION 2
+rowsTitles = ['$\| I - (\Psi_{N}U)^{T}(\Psi_{N}U) \|_{2} $', '$\kappa ( \Psi_{N}U ) $', 
+              '$ \sigma_{i}( \Psi_{0}U ) $', '$ \sigma_{i}( \Psi_{8}U ) $'] # OPTION 2
 # For each matrix for each rotation level plot the singular values
 
 # Grid of 5 x 4
-fig, axs = plt.subplots(6, 3, figsize=(20, 10))
+fig, axs = plt.subplots(4, 3, figsize=(20, 18))
 for i in range(len(matsChosen)):
     infoHere = data[matsChosen[i]] # Sub dictionary for the chosen matrix
     desc = infoHere['description'] # Description of what this matrix is
-    ps = list(infoHere.keys())[1:-1] # The rest of the keys correspond to the number of processors
+    ps = list(infoHere.keys())[1:] # The rest of the keys correspond to the number of processors
     ps_n = [ int(re.sub('p', '', p)) for p in ps] # Integer form
     ##### SUBPLOT 1: ORTHOGONALITY LOSS IN 2 NORM
     errors2 = np.zeros((len(ps), len(rotLevs)))
@@ -81,11 +82,17 @@ for i in range(len(matsChosen)):
             errors2[j, k] = np.max( np.abs( oneS - np.average( np.array(infoHere[p][rot]), axis = 0 )  ) )
     # Plot for each rotation level
     for k in range(len(rotLevs)):
-        rot = 'rL' + str(rotLevs[k])
-        axs[0, i].plot(ps_n, errors2[:, k], color = colsRotLevs[k], label = rot)
-    axs[0, i].set_xlabel("p")
+        rot = 'rL' + str(rotLevs[k]//2)
+        axs[0, i].plot(ps_n, errors2[:, k], 
+                       color = colsRotLevs[k], 
+                       linestyle = '-',
+                       marker = markersRotLevs[k],
+                       label = '$\Psi_{'+ str(rotLevs[k]//2) +'}$')
+    axs[0, i].set_xlabel("p", fontsize = 16)
     # axs[0, i].set_ylabel("$\| U - \Psi_{j}U \|_{2} $")
-    axs[0, i].legend(loc="upper right", fontsize="6")
+    axs[0, i].legend(loc="upper right", fontsize = 12,
+                     edgecolor=(0, 0, 0, 0.7), facecolor=(1, 1, 1, 0.0),
+                     fancybox = True, framealpha = 0.5)
     # axs[0, i].set_ylim(0, sqrt(maxP))
     # ##### SUBPLOT 2 (option 1): AVERAGE MINIMUM SINGULAR VALUE 
     # avs_min = np.zeros((len(ps), len(rotLevs)))
@@ -117,69 +124,67 @@ for i in range(len(matsChosen)):
             # std_cond[j, k] = np.std( np.array(infoHere[p][rot])[:, 0]/np.array(infoHere[p][rot])[:, -1] )
     # Plot for each rotation level
     for k in range(len(rotLevs)):
-        rot = 'rL' + str(rotLevs[k])
-        axs[1, i].plot(ps_n, avs_cond[:, k], color = colsRotLevs[k], label = rot, alpha = 0.8)
+        rot = 'rL' + str(rotLevs[k]//2)
+        axs[1, i].plot(ps_n, avs_cond[:, k], 
+                       color = colsRotLevs[k], 
+                       linestyle = '-',
+                       marker = markersRotLevs[k],
+                       label = '$\Psi_{'+ str(rotLevs[k]//2) +'}$',
+                       alpha = 1)
         # axs[1, i].errorbar(ps_n, avs_cond[:, k], yerr = 2*std_cond[:, k], 
         #                    markersize=6, fmt = 'o', color = colsRotLevs[k], alpha = 0.5)
-    axs[1, i].set_xlabel("p")
+    axs[1, i].set_xlabel("p", fontsize = 16)
     axs[1, i].set_yscale("log") # Logarithmic scale for better visibility
     # axs[1, i].set_ylabel("$ \sigma_{\min} ( \Psi_{" + str(j) + "}U ) $")
-    axs[1, i].legend(loc="upper right", fontsize="6")
+    axs[1, i].legend(loc="upper right", fontsize = 12,
+                     edgecolor=(0, 0, 0, 0.7), facecolor=(1, 1, 1, 0.0),
+                     fancybox = True, framealpha = 0.5)
     # axs[1, i].set_ylim(0, 0.5)
     ##### SUBPLOT 3: Singular values of rot0
     sing0 = np.zeros((len(ps), n))
-    sing1 = np.zeros((len(ps), n))
-    sing3 = np.zeros((len(ps), n))
-    sing5 = np.zeros((len(ps), n))
+    sing8 = np.zeros((len(ps), n))
     for j in range(len(ps)):
         p = ps[j]
         sing0[j, :] = np.average( np.array(infoHere[p]['rL0']), axis = 0 )
-        sing1[j, :] = np.average( np.array(infoHere[p]['rL1']), axis = 0 )
-        sing3[j, :] = np.average( np.array(infoHere[p]['rL3']), axis = 0 )
-        sing5[j, :] = np.average( np.array(infoHere[p]['rL5']), axis = 0 )
+        sing8[j, :] = np.average( np.array(infoHere[p]['rL8']), axis = 0 )
     # Plot for each rotation level
     for j in range(len(ps)):
         p = ps[j]
-        axs[2, i].plot(rangeN, sing0[j, :], color = colsProcs[j], label = p, alpha = 0.8)
-    axs[2, i].set_xlabel("i")
+        axs[2, i].plot(rangeN, sing0[j, :], 
+                       color = colsProcs[j], 
+                       linestyle = linestyleProcs[j],
+                       label = '$p=' + ps[j][1] + '$', 
+                       alpha = 1)
+    axs[2, i].set_xlabel("i", fontsize = 16)
     # axs[2, i].set_ylabel("$ \sigma ( \Psi_{0}U ) $")
-    axs[2, i].legend(loc="upper right", fontsize="6")
-    # axs[2, i].set_ylim(0, sqrt(maxP))
-    ##### SUBPLOT 4: Singular values of rot3
-    # Plot for each rotation level
-    for j in range(len(ps)):
-        p = ps[j]
-        axs[3, i].plot(rangeN, sing1[j, :], color = colsProcs[j], label = p, alpha = 0.8)
-    axs[3, i].set_xlabel("i")
-    # axs[3, i].set_ylabel("$ \sigma ( \Psi_{3}U ) $")
-    axs[3, i].legend(loc="upper right", fontsize="6")
-    # axs[3, i].set_ylim(0, sqrt(maxP))
-    ##### SUBPLOT 5: Singular values of rot3
-    # Plot for each rotation level
-    for j in range(len(ps)):
-        p = ps[j]
-        axs[4, i].plot(rangeN, sing3[j, :], color = colsProcs[j], label = p, alpha = 0.8)
-    axs[4, i].set_xlabel("i")
-    # axs[3, i].set_ylabel("$ \sigma ( \Psi_{3}U ) $")
-    axs[4, i].legend(loc="upper right", fontsize="6")
-    # axs[3, i].set_ylim(0, sqrt(maxP))
+    axs[2, i].legend(loc="upper right", fontsize = 12,
+                     edgecolor=(0, 0, 0, 0.7), facecolor=(1, 1, 1, 0.0),
+                     fancybox = True, framealpha = 0.5)
+    axs[2, i].set_ylim(0, sqrt(maxP))
     ##### SUBPLOT 6: Singular values of rot5
     # Plot for each rotation level
     for j in range(len(ps)):
         p = ps[j]
-        axs[5, i].plot(rangeN, sing5[j, :], color = colsProcs[j], label = p, alpha = 0.8)
-    axs[5, i].set_xlabel("i")
+        axs[3, i].plot(rangeN, sing8[j, :], 
+                       color = colsProcs[j], 
+                       linestyle = linestyleProcs[j],
+                       label = '$p=' + ps[j][1] + '$', 
+                       alpha = 1)
+    axs[3, i].set_xlabel("i", fontsize = 16)
     # axs[4, i].set_ylabel("$ \sigma ( \Psi_{5}U ) $")
-    axs[5, i].legend(loc="upper right", fontsize="6")
-    # axs[4, i].set_ylim(0, sqrt(maxP))
+    axs[3, i].legend(loc="upper right", fontsize = 12,
+                     edgecolor=(0, 0, 0, 0.7), facecolor=(1, 1, 1, 0.0),
+                     fancybox = True, framealpha = 0.5)
+    axs[3, i].set_ylim(0, sqrt(maxP))
 
 for ax, desc in zip(axs[0, :], descChosen):
-    ax.set_title(desc)
+    ax.set_title(desc, fontsize = 20)
 
 for ax, rowsT in zip(axs[:, 0], rowsTitles):
-    ax.set_ylabel(rowsT) 
+    ax.set_ylabel(rowsT, fontsize = 20)
 
-plt.savefig(pathPlots + "singularValues_rotLevels.png", dpi = 400, bbox_inches='tight')
+plt.subplots_adjust(wspace=0.12, hspace=0.24)
+plt.savefig(pathPlots + "singularValues_rotLevels.png", dpi = 600,  bbox_inches='tight')
 
 
 # #################

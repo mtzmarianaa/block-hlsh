@@ -51,12 +51,12 @@ listMat = list(data.keys())
 nMats = len(listMat)
 cWA = wesAndersonColors() # Wes Anderson color pallete
 listCols = cWA[-nMats:] # Colors for the matrices
-ps = list(data[listMat[0]].keys())[1:-1]
+ps = list(data[listMat[0]].keys())[2:-1]
 ps_n = [ int(re.sub('p', '', p)) for p in ps] # Integer form
 
 # Scatter all matrices, one plot per rotation level
 
-fig, axs = plt.subplots(3, 2, figsize = (20, 10))
+fig, axs = plt.subplots(2, 2, figsize = (20, 10))
 
 for i in range(nMats):
     dataHere = data[listMat[i]]
@@ -69,21 +69,23 @@ for i in range(nMats):
         ii = k // 2
         jj = k % 2
         axs[ii,jj].scatter(ps_n, gapsHere[k, :], color=listCols[i], 
-                           alpha=0.5, s=20, marker='o', edgecolors = listCols[i])
+                           alpha=1.0, s=75, marker='o', edgecolors = listCols[i])
 
 # Titles
 for k in range(len(rotLevs)):
     ii = k//2
     jj = k%2
-    axs[ii,jj].set_title("Leverage scores gaps $\Psi_{" + str(k) + "}$" )
+    axs[ii,jj].set_title("Leverage score gaps $\Psi_{" + str(rotLevs[k]//2) + "}$", fontsize = 18)
+    axs[ii,jj].set_xlabel("p", fontsize = 14)
+    axs[ii,jj].set_xlabel("p", fontsize = 14)
+    axs[ii,jj].set_ylim(0, 1)
 
-axs[2,0].set_xlabel("p")
-axs[2,1].set_xlabel("p")
 
-rowsTitles = 3*['$l_{\max} - l_{\min}$']
+rowsTitles = 2*['$l_{\max} - l_{\min}$']
 for ax, rowsT in zip(axs[:, 0], rowsTitles):
-    ax.set_ylabel(rowsT) 
+    ax.set_ylabel(rowsT, fontsize = 18)
 
+plt.subplots_adjust(wspace=0.08, hspace=0.25)
 plt.savefig(pathPlots + "levScGaps_rotLevels.png", dpi = 400, bbox_inches='tight')
 
 

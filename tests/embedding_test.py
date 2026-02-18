@@ -19,7 +19,7 @@ sys.path.append(SCRIPTS_PATH)
 import numpy as np
 import time
 from numpy.linalg import norm, svd
-from tests.createTestMatrices import create_A8, create_A11 as create1, create2
+from tests.createTestMatrices import create_A3
 import os
 import json
 from src.block_hlsh.hlsh import *
@@ -28,7 +28,7 @@ from src.block_hlsh.hlsh import c_hrht
 from src.block_hlsh.utils import blockPrint
 
 mainName = "SumSqrt_"
-m, n = 2**16, 450
+m, n = 2**16, 90
 matName = mainName + str(m)
 outName = "Embedding_" + matName
 verbose = True
@@ -60,7 +60,7 @@ if rank == 0:
 
 A = np.zeros((m,n), dtype = float)
 if rank == 0:
-    A, labelA = create_A11(m, n)
+    A, labelA = create_A3(m, n)
 comm.Barrier()
 
 for li in range(len(ls)):

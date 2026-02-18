@@ -11,7 +11,7 @@ from scripts.gen_mnist import createMNISTMatrix
 from scripts.gen_YPMSD import createYPMSDMatrix, read_data
 from scripts.gen_YPMSD import read_data as read_data_YPMSD
 from scripts.gen_mnist import read_data as read_data_MNIST
-from math import sqrt, ceil
+from math import sqrt, ceil, log
 import h5py
 # import mat73
 # import imageio
@@ -130,8 +130,9 @@ def create_V7(m,n):
     data set concatenated. The blocks are scaled in such way that the leverage
     scores of the resulting matrix are increasing (no zero leverage scores)
     '''
-    space = int(m/n)
-    weights = np.exp(np.arange(1,2*space, 2))
+    space = 2*int(log(m/n))
+    k = np.arange(1, 2*space, 2, dtype=np.float64)
+    weights = np.exp(k - k[-1])
     weights = np.sqrt(weights/np.sum(weights))
     A = createMNISTMatrix(n, 'mnist')
     V7 = np.zeros((m,n))
@@ -150,7 +151,7 @@ def create_V8(m,n, seed = 1998):
     '''
     A = createMNISTMatrix(n, 'mnist')
     A, _, _ = svd(A, full_matrices=False)
-    space = int(m/n)
+    space = 2*int(log(m/n))
     weights = np.exp(np.arange(1,2*space, 2))
     weights = np.sqrt(weights/np.sum(weights))
     V8 = np.zeros((m,n))

@@ -26,17 +26,19 @@ from mpi4py import MPI
 from src.block_hlsh.utils import blockPrint
 
 
-fName = "./data/Nystrom/nystrom_poly_14_1d_loc.json"
+fName = "./data/Nystrom/nystrom_mnist_13_1d_s8_loc.json"
 test = '1'
 verbose = True
 comm = MPI.COMM_WORLD
 rank = comm.Get_rank()
 size = comm.Get_size()
-r = 100
+# r = 100 # For big size
+r = 10 # For small size
 p = 3.0
-n = 2**13 # Size of the matrix to test, 2^13 = 8192
-# ls =[ 66, 68, 70, 72, 74, 76, 78, 80 ]
-ls = [50, 100, 150, 200, 250, 300, 350, 400, 450, 500, 550, 600, 650, 700, 750, 800]
+# n = 2**14 # Size of the matrix to test, 2^13 = 8192 # Big
+n = 2**10 # Small
+ls =[ 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200, 210 ] # l's to match with the small size
+# ls = [50, 100, 150, 200, 250, 300, 350, 400, 450, 500, 550, 600, 650, 700, 750, 800]
 ss = [8]
 ranks = [l-10 for l in ls]
 rotLevels = [0, 2, 4, 8, 16, 32, 64] # Rotation levels to consider
@@ -103,8 +105,8 @@ if rank == 0:
     mem_dec["A_decomposition"] = (np.eye(n), SA, np.eye(n))
     # U, SA, VT = svd(A, full_matrices=False)
     # mem_dec["A_decomposition"] = (U, SA, VT)
-    mem_dec["A_nuclear_norm"] = sqrt( np.sum(SA**2) )
-    mem_dec["A_spectral_norm"] = np.max(SA)
+    mem_dec["A_nuclear_norm"] = max(sqrt( np.sum(SA**2) ), np.finfo(float).eps)
+    mem_dec["A_spectral_norm"] = max(np.max(SA), np.finfo(float).eps)
     mem_dec["A_best_rank_k_nuclear_error"] = np.zeros((len(ranks), ))
     mem_dec["A_best_rank_k_spectral_error"] = np.zeros((len(ranks), ))
     for i in range(len(ranks)):

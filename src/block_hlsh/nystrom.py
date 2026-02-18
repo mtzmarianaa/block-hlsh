@@ -1,33 +1,18 @@
 # NYSTROM
 
 import os
-import sys
-PROJECT_PATH = os.getcwd()
-SOURCE_PATH = os.path.join(
-    PROJECT_PATH,"src/block_hlsh"
-)
-SCRIPTS_PATH = os.path.join(
-    PROJECT_PATH,"scripts/"
-)
-
-sys.path.append(PROJECT_PATH)
-sys.path.append(SOURCE_PATH)
-sys.path.append(SCRIPTS_PATH)
 
 import numpy as np
-import scipy
-import scipy.sparse
-from hlsh import *
-from numpy.linalg import svd, qr, cholesky, eig, eigh, matrix_rank
+from numpy.linalg import eigh
 import pdb
-import matplotlib.pyplot as plt
 from mpi4py import MPI
 import time
 import math
 from math import sqrt
-from scipy.linalg import hadamard, pinv, inv
-from threadpoolctl import threadpool_info, threadpool_limits
-from copy import deepcopy
+try:
+    from .hlsh import bd_hrht, c_hrht
+except ImportError:  # Support direct module execution during local debugging.
+    from hlsh import bd_hrht, c_hrht
 
 # We allow parallelism in numpy operations
 from os import environ, cpu_count
@@ -298,7 +283,7 @@ def run_nystrom(A: np.array, l: int, k, s: int = 1,
                 rotLevel: int = 5,
                 test_mode = False,
                 shift = 3*1e-11,
-                memorized_decompositions = {} ):
+                memorized_decompositions = None ):
     '''
     Two sided randomized Nystrom approximation for symmetric positive definite matrices.
 
@@ -313,7 +298,8 @@ def run_nystrom(A: np.array, l: int, k, s: int = 1,
     '''
     sketching = sketching.lower()
     n = A.shape[0]
-    A_original = deepcopy(A)
+    if memorized_decompositions is None:
+        memorized_decompositions = {}
     A = np.ascontiguousarray( A + shift*np.eye(n, dtype = np.float64), dtype = np.float64 ) # Add a small shift to the diagonal to avoid numerical issues
     # set up mpi
     comm = MPI.COMM_WORLD
@@ -321,8 +307,10 @@ def run_nystrom(A: np.array, l: int, k, s: int = 1,
     P = comm.Get_size()
     p = int(math.sqrt(P))
     if ( p**2 != P or 2**(int(math.log2(p))) != p) and sketching == "gaussian":
-        MPI.Finalize()
-        raise ValueError("You need to launch a square of a power of two number of processors, but you launched {P} processes. Recommended values: 4, 16, 64")
+        raise ValueError(
+            f"You need to launch a square of a power of two number of processors, "
+            f"but you launched {P} processes. Recommended values: 4, 16, 64"
+        )
     if(not test_mode and type(k) != int):
         raise ValueError("You're not in testing mode, just one desired rank possible")
 
@@ -344,7 +332,6 @@ def run_nystrom(A: np.array, l: int, k, s: int = 1,
             A_blocks = [block for row in A_blocks for block in row]
             Omega_blocks = np.array_split(1/math.sqrt(l) * np.random.normal(size=(l,n)), p, axis=1)
         elif sketching != 'bhlsh' and sketching != 'bd-hrht':
-            MPI.Finalize()
             raise ValueError(f"Unknown sketching matrix type: {sketching}")
     
     ## set up the variables as none on other ranks
@@ -473,7 +460,7 @@ def run_nystrom(A: np.array, l: int, k, s: int = 1,
             # Try with jax because it's faster
             try:
                 from jax.numpy.linalg import svd
-            except:
+            except ImportError:
                 print("jax is not available, falling back to numpy svd")
                 from numpy.linalg import svd
             ## we do it like this so we dont have to call svd multiple times (if we used the helper functions above)
@@ -485,7 +472,7 @@ def run_nystrom(A: np.array, l: int, k, s: int = 1,
                 A_U, A_singular_values, A_Vh = memorized_decompositions["A_decomposition"]
                 A_nuclear_norm = memorized_decompositions["A_nuclear_norm"]
                 A_spectral_norm = memorized_decompositions["A_spectral_norm"]
-            except:
+            except KeyError:
                 A_U, A_singular_values, A_Vh = svd(A, full_matrices=False, compute_uv=True, hermitian=False) # svd not saved, compute it
                 A_singular_values = A_singular_values - shift
                 A_nuclear_norm = np.sum(A_singular_values)

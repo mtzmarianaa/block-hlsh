@@ -1,32 +1,23 @@
 import os
 import sys
-PROJECT_PATH = os.getcwd()
-SOURCE_PATH = os.path.join(
-    PROJECT_PATH,"src/block_hlsh"
-)
-SCRIPTS_PATH = os.path.join(
-    PROJECT_PATH,"scripts/"
-)
+from pathlib import Path
 
-sys.path.append(PROJECT_PATH)
-sys.path.append(SOURCE_PATH)
-sys.path.append(SCRIPTS_PATH)
+PROJECT_PATH = Path(__file__).resolve().parents[2]
+if str(PROJECT_PATH) not in sys.path:
+    sys.path.insert(0, str(PROJECT_PATH))
 
 import numpy as np
 from mpi4py import MPI
-from hlsh import *
 from numpy.linalg import svd
 
 
 from scripts.gen_mnist import read_data as read_mnist
-from script.gen_YPMSD import read_data as read_ypmsd
+from scripts.gen_YPMSD import read_data as read_ypmsd
 
 from threadpoolctl import threadpool_info, threadpool_limits
 import math
-import numpy as np
 from scipy.linalg import hadamard, pinv, inv
 from numpy.linalg import qr, eigh, matrix_rank
-from pathlib import Path
 from scipy.spatial.distance import cdist
 import time
 from sklearn.preprocessing import MinMaxScaler
@@ -184,8 +175,10 @@ def run_nystrom(dataset_name, data, sketching_matrix, n, l, k, c, seed, test_mod
     P = comm.Get_size()
     p = int(math.sqrt(P))
     if ( p**2 != P or 2**(int(math.log2(p))) != p):
-        MPI.Finalize()
-        raise ValueError("You need to launch a square of a power of two number of processors, but you launched {P} processes. Recommended values: 4, 16, 64")
+        raise ValueError(
+            f"You need to launch a square of a power of two number of processors, "
+            f"but you launched {P} processes. Recommended values: 4, 16, 64"
+        )
 
     # set up cartesian sqrt(P) x sqrt(P) grid communicator
     dims = [p,p]
@@ -202,7 +195,7 @@ def run_nystrom(dataset_name, data, sketching_matrix, n, l, k, c, seed, test_mod
     if rank == 0:       
         try: # try the optimized rbf kernel, as it gets very slow on large matrices
             A = create_rbf_kernel_matrix_opt(data, n, c=c)
-        except: # if it fails (maybe numexpr not installed) use the slower implementation
+        except (ImportError, ModuleNotFoundError): # if it fails (maybe numexpr not installed) use the slower implementation
             A = create_rbf_kernel_matrix(data, n, c=c)
         # split the kernel matrix into blocks
         A_blocks = [np.hsplit(row, dims[1]) for row in np.vsplit(A, dims[0])]
@@ -216,7 +209,6 @@ def run_nystrom(dataset_name, data, sketching_matrix, n, l, k, c, seed, test_mod
         elif sketching_matrix=="gaussian":
             Omega_blocks = np.array_split(1/math.sqrt(l) * np.random.normal(size=(l,n)), p, axis=1)
         else:
-            MPI.Finalize()
             raise ValueError(f"Unknown sketching matrix type: {sketching_matrix}")
     
     ## set up the variables as none on other ranks
@@ -262,7 +254,6 @@ def run_nystrom(dataset_name, data, sketching_matrix, n, l, k, c, seed, test_mod
         Omega_i = Omega_blocks[coords[0]]
         Omega_j = Omega_blocks[coords[1]]
     else:
-        MPI.Finalize()
         raise ValueError(f"Unknown sketching matrix type: {sketching_matrix}") 
     
     with threadpool_limits(limits=1): # we limit the nystrom computation to 1 thread, because we parallelize with mpi
@@ -317,7 +308,7 @@ def run_nystrom(dataset_name, data, sketching_matrix, n, l, k, c, seed, test_mod
         if test_mode == "error_analysis":
             try:
                 from jax.numpy.linalg import svd
-            except:
+            except ImportError:
                 print("jax is not available, falling back to numpy svd")
                 from numpy.linalg import svd
             ## we do it like this so we dont have to call svd multiple times (if we used the helper functions above)
@@ -329,7 +320,7 @@ def run_nystrom(dataset_name, data, sketching_matrix, n, l, k, c, seed, test_mod
                 A_svd_k = memorized_decompositions[f"A_svd_k_{dataset_name}_{n}_{k}_{c}"]
                 Difference_singular_values_svd = memorized_decompositions[f"Difference_singular_values_svd_{dataset_name}_{n}_{k}_{c}"]
                 print("hit in the dictionary")
-            except:
+            except KeyError:
                 print("didnt hit in the dictionary, recomputing")
                 A_U, A_singular_values, A_Vh = svd(A, full_matrices=False, compute_uv=True, hermitian=False)
                 A_svd_k = (A_U[:, :k] * A_singular_values[:k]) @ A_Vh[:k, :]

@@ -1,13 +1,13 @@
 import numpy as np
-from math import sqrt
-from numpy.random import seed
-from lsh_blocks import *
 import os
-from utils import *
 import pdb
-from sampling import *
 from mpi4py import MPI
-import time
+try:
+    from .lsh_blocks import mixRows, randGivens, randHadamard
+    from .utils import deep_transpose
+except ImportError:  # Support direct module execution during local debugging.
+    from lsh_blocks import mixRows, randGivens, randHadamard
+    from utils import deep_transpose
 
 # Application of a chosen LSH to a full matrix. Parallelization
 # enabled with mpi4py
@@ -32,13 +32,14 @@ def c_randHadamard(A: np.array, m: int, n: int, comm: MPI.Comm,
     :param allReduce: whether to do an all reduce operation or not, if True then every processor has the same result
     :param scattered: wheather A is already scattered among processors or not
     '''
-    start_time = time.time()
     p = comm.Get_size()
     rank = comm.Get_rank()
     proc_available = os.cpu_count()
     if(p > proc_available):
-        raise ValueError("Attempting to run on more processors than available. Will" + 
-              " proceed to run but will use artificially {p} processors.")
+        raise ValueError(
+            f"Attempting to run on more processors than available. "
+            f"Will proceed to run but will use artificially {p} processors."
+        )
     r = 0
     side = side.lower()
     ## Scattering the matrix if necessary
@@ -50,21 +51,27 @@ def c_randHadamard(A: np.array, m: int, n: int, comm: MPI.Comm,
             # print("Number of CPUs available: " + str(proc_available))
             # print("Using: ", p, " processors.")
             assert m%p == 0, "Matrix size not compatible with number of processors used"
+            columns = A.shape[1]
             if side == "right" or side == "r":
-                A = deep_transpose(A, n)
-                A = np.reshape(A, (n, m))
-                m, n = n, m
-        comm.Barrier()
-        r = comm.bcast(r, root = 0)
-        n = comm.bcast(n, root = 0)
-        Ai = np.zeros((r, n), dtype = np.float64)
+                A = deep_transpose(A, columns)
+                A = np.reshape(A, (columns, m))
+                m, n = columns, m
+            else:
+                n = columns
+        else:
+            columns = None
         if rank == 0 and rotLevel >= 1:
             A = A.reshape((m, n)) # Reshape to the original shape
-            if rotLevel >= 1:
-                for k in range(rotLevel//2):
-                    # Then we do a pre mixing and givens
-                    A = mixRows(A, seedLocal = seedLocal + 10 + k)
-                    A = randGivens(A, seedLocal = seedLocal + 3900 + k)
+            for k in range(rotLevel//2):
+                # Then we do a pre mixing and givens
+                A = mixRows(A, seedLocal = seedLocal + 10 + k)
+                A = randGivens(A, seedLocal = seedLocal + 3900 + k)
+        comm.Barrier()
+        r = comm.bcast(r, root = 0)
+        columns = comm.bcast(columns, root = 0)
+        n = columns
+
+        Ai = np.zeros((r, n), dtype = np.float64)
         comm.Barrier()
         comm.Scatterv(A, Ai, root = 0) # Distribute the rows of A accordingly
     else:
@@ -179,6 +186,4 @@ def bd_randHadamard(A: np.array, m: int, n:int, comm: MPI.Comm,
         A_had = locH # We don't gather or do anything really
     comm.Barrier()
     return A_had
-
-
 

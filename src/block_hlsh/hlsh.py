@@ -5,10 +5,15 @@ environ['OMP_NUM_THREADS'] = str(threads_to_use)
 
 
 import numpy as np
-from sampling import *
-from lsh import *
 from mpi4py import MPI
-import time
+try:
+    from .lsh import bd_randHadamard, c_randHadamard
+    from .sampling import s_hashing
+    from .utils import deep_transpose
+except ImportError:  # Support direct module execution during local debugging.
+    from lsh import bd_randHadamard, c_randHadamard
+    from sampling import s_hashing
+    from utils import deep_transpose
 
 
 '''
@@ -46,7 +51,6 @@ def c_hrht(A: np.array, m: int, n: int, l: int, comm: MPI.Comm, s: int = 4,
     :param reduce: whether to reduce to root or if every processor has a piece of the rand transform
     :param scattered: wheather A is already scattered among processors or not
     '''
-    start_time = time.time()
     rank = comm.Get_rank()
     side = side.lower()
     # Apply the randomized Hadamard transform
@@ -59,27 +63,29 @@ def c_hrht(A: np.array, m: int, n: int, l: int, comm: MPI.Comm, s: int = 4,
     #print("For H_hat")
     Asketch = np.zeros((1,1))
     # S = np.eye(l, A_had.shape[0], dtype = np.float64)
+    print("Starting to generate the s-hashing/OSNAP matrix")
+    entries, rows, cols = s_hashing(l = l, r = A_had.shape[0], s = s, seedGlobal = seedGlobal)
+    print("Entries, rows, cols done")
     if side == "left" or side == "l":
         if reduce and rank == 0:
             # Generate the s-hashing/OSNAP matrix
-            S = s_hashing(l = l, r = A_had.shape[0], s = s, seedGlobal = seedGlobal)
-            Asketch = S@A_had
-            # print("Sketch done")
+            Asketch = np.zeros((l, A_had.shape[1]), dtype = np.float64)
+            np.add.at(Asketch, rows, np.outer(entries, np.ones(A_had.shape[1])) * A_had[cols])
         elif not reduce:
             # Each processor has a piece of the sketch
-            S = s_hashing(l = l, r = A_had.shape[0], s = s, seedGlobal = seedGlobal)
-            Asketch = S@A_had
+            Asketch = np.zeros((l, A_had.shape[1]), dtype = np.float64)
+            np.add.at(Asketch, rows, np.outer(entries, np.ones(A_had.shape[1])) * A_had[cols])
     elif side == "right" or side == "r":
         if reduce and rank == 0:
-            S = s_hashing(l = l, r = A_had.shape[0], s = s, seedGlobal = seedGlobal)
-            Asketch = np.reshape( deep_transpose(S@A_had, n), (n, l) )
+            Asketch = np.zeros((l, A_had.shape[1]), dtype = np.float64)
+            np.add.at(Asketch, rows, np.outer(entries, np.ones(A_had.shape[1])) * A_had[cols])
+            Asketch = np.reshape( deep_transpose(Asketch, n), (n, l) )
             # print("Sketch done")
         elif not reduce:
             # Each processor has a piece of the sketch
-            S = s_hashing(l = l, r = A_had.shape[0], s = s, seedGlobal = seedGlobal)
-            Asketch = (S@ A_had).T
-    # if rank == 0:
-        # print("Finished hlsh sketching with time: ", time.time() - start_time, " seconds.")
+            Asketch = np.zeros((l, A_had.shape[1]), dtype = np.float64)
+            np.add.at(Asketch, rows, np.outer(entries, np.ones(A_had.shape[1])) * A_had[cols])
+            Asketch = np.reshape( deep_transpose(Asketch, n), (n, l) )
     return Asketch
 
 
@@ -151,5 +157,4 @@ def cart_hrht(A: np.array, m: int, n:int, l:int, comm: MPI.Comm, s:int = 4,
     :param side: string, right or left sketching
     :param scattered: wheather A is already scattered among processors or not
     '''
-
 

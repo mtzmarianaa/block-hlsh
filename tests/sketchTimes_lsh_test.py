@@ -33,7 +33,8 @@ import time
 
 comm = MPI.COMM_WORLD
 rank = comm.Get_rank()
-m, n = 2**16, 2**10
+# m, n = 2**16, 2**10 # Big
+m, n = 2**16, 2**7 # Small
 l = 2**11
 nExp = 10
 
@@ -45,7 +46,7 @@ tests = [1,  2,  3,  4,  6,  7,  8, 10,
                     11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
                     36, 37, 39]
 # tests = [39]
-fName = './data/rotLevel/lshTimes_16_10.json' # Where to save the results in json format
+fName = './data/rotLevel/lshTimes_16_7.json' # Where to save the results in json format
 
 listMat = []
 listDes = []

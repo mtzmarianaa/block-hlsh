@@ -29,17 +29,18 @@ from src.block_hlsh.lsh import *
 from tests.createTestMatrices import *
 from mpi4py import MPI
 import json
+from random import sample
 
 
 comm = MPI.COMM_WORLD
 rank = comm.Get_rank()
-# m, n = 2**16, 2**10
-m, n = 2**11, 2**11
+# m, n = 2**16, 2**10 # Big
+m, n = 2**16, 2**7 # Small
 l = 2**11
 nExp = 10
 saveOrt = False
 saveSing = True
-rotLevs = [0, 1, 2, 3, 4, 5] # Rotation levels to test
+rotLevs = [0, 2, 4, 8, 16] # Rotation levels to test
 # tests = [1,  2,  3,  4,  5,  6,  7,  8,  9, 10,
 #                     11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
 #                     31, 32, 33, 34, 35, 36, 37, 38, 39, 40]
@@ -47,8 +48,7 @@ tests = [1,  2,  3,  4,  6,  7,  8, 10,
                     11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
                     36, 37, 39]
 # tests = [39]
-fName = './data/rotLevel/singVals_16_10.json' # Where to save the results in json format
-pathPlots = "./Figures/rotLevel/16_10/"
+fName = './data/rotLevel/singVals_16_7.json' # Where to save the results in json format
 
 listMat = []
 listDes = []
@@ -80,8 +80,8 @@ def testSingVals(tests, nExp = nExp, rotLevs = rotLevs):
     for i in range(nMats):
         nMat = str(tests[i])
         if rank == 0:
-            # A, dec, _ = createTestMatrices(m, n, [tests[i]]) # Create as we go to save memory
-            A, dec = create_A14(m, n, procs = 4)
+            A, dec, _ = createTestMatrices(m, n, [tests[i]]) # Create as we go to save memory
+            # A, dec = create_A14(m, n, procs = 4)
         else:
             A = np.zeros((m,n))
             dec = ""
@@ -116,17 +116,17 @@ def testSingVals(tests, nExp = nExp, rotLevs = rotLevs):
             if rank == 0:
                 print("Done with matrix " + nMat + " with rotation level " + str(rL))
     comm.Barrier()
-    # if rank == 0:
-    #     # Save the json file
-    #     with open(fName, 'w') as f:
-    #         json.dump(data, f)
-    #     f.close()
+    if rank == 0:
+        # Save the json file
+        with open(fName, 'w') as f:
+            json.dump(data, f)
+        f.close()
     
 
-testSingVals([0, 2, 4], 10, rotLevs)
+# testSingVals([0, 2, 4], 10, rotLevs)
+testSingVals([1, 3, 36], 10, rotLevs)
 
-
-
+MPI.Finalize()
 
 
 

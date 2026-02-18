@@ -1,12 +1,8 @@
 # /* 
 # Comparing the leverage scores gaps of U and \Psi_{k}*U, where 
 # U is an mxn tall skinny orthonormal matrix and \Psi_{k} is:
-#          \Psi_{0} = H[ D1  D2      Dp ]
-#          \Psi_{1} = H[ D1  D2      Dp ] G*R
-#          \Psi_{2} = H[ R11*D1  R12*D2      R1p*Dp ] G*R
-#          \Psi_{3} = H[ G1*R11*D1  G2*R12*D2      Gp*R1p*Dp ] G*R
-#          \Psi_{4} = H[ R21*G1*R11*D1  R22*G2*R12*D2      R2p*Gp*R1p*Dp ] G*R
-#          \Psi_{5} = H[ G3*R21*G1*R11*D1  G3*R22*G2*R12*D2      G3*R2p*Gp*R1p*Dp ] G*R
+#        \Psi_{0} = H[ D1  D2      Dp ]
+#        \Psi_{k} = H[ D1 \Phi_{k}  D2\Phi_{k}     Dp \Phi_{k} ] \Phi
 
 # 
 # */
@@ -36,12 +32,13 @@ from src.block_hlsh.utils import lev_scoresi
 
 comm = MPI.COMM_WORLD
 rank = comm.Get_rank()
-m, n = 2**16, 2**10
+# m, n = 2**16, 2**10 # Big matrix sizes
+m, n = 2**16, 2**7 # Smaller matrix sizes to test more matrices and rotation levels
 l = 2**11
 nExp = 10
 saveOrt = False
 saveSing = True
-rotLevs = [0, 1, 2, 3, 4, 5] # Rotation levels to test
+rotLevs = [0, 2, 8, 32] # Rotation levels to test
 # tests = [1,  2,  3,  4,  5,  6,  7,  8,  9, 10,
 #                     11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
 #                     31, 32, 33, 34, 35, 36, 37, 38, 39, 40]
