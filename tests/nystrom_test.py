@@ -24,26 +24,27 @@ import json
 from src.block_hlsh.nystrom import run_nystrom
 from mpi4py import MPI
 from src.block_hlsh.utils import blockPrint
+import random
 
 
-fName = "./data/Nystrom/nystrom_mnist_13_1d_s8_loc.json"
+fName = "./data/Nystrom/nystrom_mnist_10_1d_s2_loc.json"
 test = '1'
 verbose = True
 comm = MPI.COMM_WORLD
 rank = comm.Get_rank()
 size = comm.Get_size()
 # r = 100 # For big size
-r = 10 # For small size
+r = 20 # For small size
 p = 3.0
 # n = 2**14 # Size of the matrix to test, 2^13 = 8192 # Big
-n = 2**10 # Small
-ls =[ 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200, 210 ] # l's to match with the small size
+n = 2**11 # Small
+ls =[ 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200, 210, 220, 230, 240, 250, 260 ] # l's to match with the small size
 # ls = [50, 100, 150, 200, 250, 300, 350, 400, 450, 500, 550, 600, 650, 700, 750, 800]
-ss = [8]
+ss = [2]
 ranks = [l-10 for l in ls]
-rotLevels = [0, 2, 4, 8, 16, 32, 64] # Rotation levels to consider
-compute_gaussian = False # Just for first experiment
-nExp = 5 # Number experiments to do per random matrix, each time we generate a new random matrix (different seed)
+rotLevels = [0, 2, 8, 16, 32, 64, 128, 256] # Rotation levels to consider
+compute_gaussian = True # Just for first experiment
+nExp = 50 # Number experiments to do per random matrix, each time we generate a new random matrix (different seed)
 
 flag_p = False
 p_string = 'p' + str(size)
@@ -95,7 +96,6 @@ if rank == 0:
     # A, dec = np.eye(n), 'identity'
     SA = np.sort( np.diag(A) )[::-1]
     data[test]['description'] = desc
-    print("Starting with Gaussian Nystrom")
 
 comm.Barrier()
 
@@ -131,8 +131,8 @@ if compute_gaussian:
                                                        sketching = 'gaussian', 
                                                        test_mode = True, 
                                                        memorized_decompositions = mem_dec,
-                                                       seedGlobal = 257 + i_exp*10,
-                                                       seedLocal = 166297 + i_exp*15 )
+                                                       seedGlobal = random.randint(1, 500000) ,
+                                                       seedLocal = random.randint(1, 500000) )
                 if rank == 0:
                     gaussian_errors[i_exp, 0, i_ss, i_ranks] = memorized_decompositions["A_rank_k_spectral_error"]
                     gaussian_errors[i_exp, 1, i_ss, i_ranks] = memorized_decompositions["A_rank_k_nuclear_error"]
@@ -171,8 +171,8 @@ for i0 in range(len(rotLevels)):
                 memorized_decompositions = run_nystrom(A, ls[i_ranks], k = [ ranks[i_ranks] ], s = ss[i_ss], 
                                                         sketching = 'bhlsh', test_mode = True,
                                                         rotLevel = rotLevel,
-                                                        seedLocal = 166297 + i_exp*15, 
-                                                        seedGlobal = 257 + i_exp*20,
+                                                        seedLocal = random.randint(1, 500000), 
+                                                        seedGlobal = random.randint(1, 500000),
                                                         memorized_decompositions = mem_dec)
                 if rank == 0:
                     errors_here[i_exp, 0, i_ss, i_ranks] = memorized_decompositions["A_rank_k_spectral_error"]
@@ -187,10 +187,10 @@ for i0 in range(len(rotLevels)):
             data[test]['svd_errors'] = svd_errors.tolist()
                 
 
-# if rank == 0:
-#     # Save the json file
-#     with open(fName, 'w') as f:
-#         json.dump(data, f)
-#     f.close()
+if rank == 0:
+    # Save the json file
+    with open(fName, 'w') as f:
+        json.dump(data, f)
+    f.close()
 
 MPI.Finalize()
