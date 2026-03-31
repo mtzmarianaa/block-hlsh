@@ -13,8 +13,10 @@ from scripts.gen_YPMSD import read_data as read_data_YPMSD
 from scripts.gen_mnist import read_data as read_data_MNIST
 from math import sqrt, ceil, log
 import h5py
-# import mat73
+import mat73
 # import imageio
+
+
 def createTestMatrices(m,n, tests = "all", mode = "orth"):
     '''
     Function to create a set of test matrices with specified dimensions mxn.
@@ -32,11 +34,18 @@ def createTestMatrices(m,n, tests = "all", mode = "orth"):
             tests = [1,  2,  3,  4,  5,  6,  7,  8,  9, 10,
                     11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
                     31, 32, 33, 34, 35, 36, 37, 38, 39, 40]
+        elif mode == 'suitesparse' or mode == 'ss':
+            tests = [ 1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 
+                     11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+                     21, 22, 23, 24, 25, 26, 27, 28, 29, 30,
+                     31, 32, 33, 34, 35, 36, 37, 38, 39, 40]
         else:
             tests = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
                      11]
     if mode == "orth":
         pref = "V"
+    elif mode == 'suitesparse' or mode == 'ss':
+        pref = "S"
     else:
         pref = "A"
     listMat = []
@@ -52,6 +61,37 @@ def createTestMatrices(m,n, tests = "all", mode = "orth"):
         listMat += [V]
         listDes += [dec]
     return listMat, listDes, tests
+
+
+
+def createTestMatrix(m = None, n = None, test = 1, mode = "orth", p = 0.5, r = 10):
+    '''
+    Function to create one test matrix with specified dimensions mxn (or default dimensions)
+    If tests is set to all then all of the test matrices below are created. Otherwise
+    tests should be a list of numbers for which the test matrices should be created. 
+    Also returns a list with the description of the matrices created.
+    IN:
+         :param m, int: number of rows (optional)
+         :param n, int: number of columns (optional)
+         :param test int: number of the matrix that should be created
+         :param mode string: if the test matrices should be orthogonal or not
+    '''
+    # if type(test == list):
+    #     raise ValueError("Function used to create only one test matrix, use createTestMatrices instead")
+    if mode == "orth":
+        pref = "V"
+    elif mode == 'suitesparse' or mode == 'ss':
+        pref = "S"
+    else:
+        pref = "A"
+        if test == 12 or test == 13 or test == 14 or test == 15:
+            func_name = "create_" + pref + str(test)
+            A, dec = globals()[func_name](m,n, p = p, r = r)
+            return A, dec
+    func_name = "create_" + pref + str(test)
+    A, dec = globals()[func_name](m,n)
+    return A, dec
+
 
 # Matrices starting with V are orthogonal matrices, matrices
 # starting with A are not
@@ -653,3 +693,969 @@ def create_A15(m, n, p = 1.2, r = 250, procs = 2):
         diag[k*(m//procs):(k+1)*(m//procs) ] = subdiag2
     np.fill_diagonal(A, diag)
     return A, "Scattered exponential decay diagonal matrix"
+
+# The following matrices are from the Suitsparse collection
+
+def create_S1(m = None, n = None):
+    '''
+    From the Suitesparse collection, Cohomology of various rings, from Matthias Franz, Univ. Konstanz, Germany
+    16728 x 7176
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/Franz8.mat")
+    A_ = mat_suitsparse['Problem']['A'][0][0].toarray()
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "Franz8 from Suitsparse"
+
+
+def create_S2(m = None, n = None):
+    '''
+    From the Suitesparse collection, Simplicial complexes from Homology from Volkmar Welker.
+    17,325 x 6,930
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/mk11-b3.mat")
+    A_ = mat_suitsparse['Problem'][0][0][2].toarray()
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "Simplicial complexes from Suitsparse 1"
+
+
+def create_S3(m = None, n = None):
+    '''
+    From the Suitespsrse collection, Simplicial complexes from Homology from Volkmar Welker.
+    17,640 x 1,512
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/ch7-9-b2.mat")
+    A_ = mat_suitsparse['Problem'][0][0][2].toarray()
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, 4*n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:A_.shape[0], n_:2*n_] = A_[:, 0:n_]
+        A[0:A_.shape[0], 2*n_:3*n_] = A_[:, 0:n_]
+        A[0:A_.shape[0], 3*n_:] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "Simplicial complexes from Suitsparse 2"
+
+
+def create_S4(m = None, n = None):
+    '''
+    From the Suitesparse collection, Cohomology of various rings, from Matthias Franz, Univ. Konstanz, Germany
+    19,588 x 4,164
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/Franz9.mat")
+    A_ = mat_suitsparse['Problem'][0][0][2].toarray()
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "Cohomology of various rings, from Matthias Franz, Univ. Konstanz, Germany"
+
+
+def create_S5(m = None, n = None):
+    '''
+    From the Suitesparse collection, Rank deficient least squares problem, D. Maragal, NY Power Authority
+    21,255 x 10,152
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/Maragal_6.mat")
+    A_ = mat_suitsparse['Problem'][0][0][2].toarray()
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "Rank deficient least squares problem, D. Maragal, NY Power Authority"
+
+
+def create_S6(m = None, n = None):
+    '''
+    From the Suitesparse collection, Power system state simulation matrix, Yunzhi Cheng, UT Arlington
+    26722 x 11028
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/psse0.mat")
+    A_ = mat_suitsparse['Problem'][0][0][2].toarray()
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "Power system state simulation matrix, Yunzhi Cheng, UT Arlington"
+
+
+def create_S7(m = None, n = None):
+    '''
+    From the Suitesparse collection, Computer vision problem. Ira Kemelmacher, Weizmann Inst., Israel
+    26722 x 11028
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/Kemelmacher.mat")
+    A_ = mat_suitsparse['Problem'][0][0][2].toarray()
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "Computer vision problem. Ira Kemelmacher, Weizmann Inst., Israel"
+
+
+def create_S8(m = None, n = None):
+    '''
+    From the Suitesparse collection, Power system state simulation matrix, Yunzhi Cheng, UT Arlington
+    28,634 x 11,028
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/psse2.mat")
+    A_ = mat_suitsparse['Problem'][0][0][2].toarray()
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "Power system state simulation matrix, Yunzhi Cheng, UT Arlington"
+
+
+def create_S9(m = None, n = None):
+    '''
+    From the Suitesparse collection, Bob Sumner, MIT. a computer graphics problem
+    29493 x 11822
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/graphics.mat")
+    A_ = mat_suitsparse['Problem'][0][0][2].toarray()
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "Bob Sumner, MIT. a computer graphics problem"
+
+
+def create_S10(m = None, n = None):
+    '''
+    From the Suitesparse collection, Rank deficient least squares problem, D. Maragal, NY Power Authority
+    46845 x 26564
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/Maragal_7.mat")
+    A_ = mat_suitsparse['Problem'][0][0][2].toarray()
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "Rank deficient least squares problem, D. Maragal, NY Power Authority"
+
+
+def create_S11(m = None, n = None):
+    '''
+    From the Suitesparse collection, Cohomology of various rings, from Matthias Franz, Univ. Konstanz, Germany
+    47,104 x 30,144
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/Franz11.mat")
+    A_ = mat_suitsparse['Problem'][0][0][2].toarray()
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "Cohomology of various rings, from Matthias Franz, Univ. Konstanz, Germany"
+
+
+def create_S12(m = None, n = None):
+    '''
+    From the Suitesparse collection, Differentials of the Voronoi complex of perfect forms of rank 7 mod GL_7(Z)
+    47271 x 8899
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/GL7d13.mat")
+    A_ = mat_suitsparse['Problem'][0][0][2].toarray()
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "Differentials of the Voronoi complex of perfect forms of rank 7 mod GL_7(Z)"
+
+
+def create_S13(m = None, n = None):
+    '''
+    From the Suitesparse collection, Simplicial complexes from Homology from Volkmar Welker.
+    51813 x 20058
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/n4c6-b5.mat")
+    A_ = mat_suitsparse['Problem'][0][0][2].toarray()
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "Simplicial complexes from Homology from Volkmar Welker."
+
+
+def create_S14(m = None, n = None):
+    '''
+    From the Suitesparse collection, Simplicial complexes from Homology from Volkmar Welker.
+    51975 x 13860
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/mk12-b3.mat")
+    A_ = mat_suitsparse['Problem'][0][0][2].toarray()
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "Simplicial complexes from Homology from Volkmar Welker."
+
+
+def create_S15(m = None, n = None):
+    '''
+    From the Suitesparse collection, high fillin with exact partial pivoting
+    68600 x 21961
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/deltaX.mat")
+    A_ = mat_suitsparse['Problem'][0][0][2].toarray()
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "high fillin with exact partial pivoting"
+
+
+def create_S16(m = None, n = None):
+    '''
+    From the Suitesparse collection, Matrix from Victor Pereyra, Stanford University
+    71952 x 2704
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/landmark.mat")
+    A_ = mat_suitsparse['Problem'][0][0][0].toarray()
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "Matrix from Victor Pereyra, Stanford University"
+
+
+def create_S17(m = None, n = None):
+    '''
+    From the Suitesparse collection, Tomographic reconstruction of a particle field in fluid flow, T. Clark
+    73159 x 59498
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/tomographic1.mat")
+    A_ = mat_suitsparse['Problem'][0][0][2].toarray()
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "Tomographic reconstruction of a particle field in fluid flow, T. Clark"
+
+
+def create_S18(m = None, n = None):
+    '''
+    From the Suitesparse collection, Earth's crust underneath Japan, Harvard Seismology Group
+    73159 x 59498
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/JP.mat")
+    A_ = mat_suitsparse['Problem'][0][0][2].toarray()
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "Earth's crust underneath Japan, Harvard Seismology Group"
+
+
+def create_S19(m = None, n = None):
+    '''
+    From the Suitesparse collection, Simplicial complexes from Homology from Volkmar Welker.
+    104115 x 51813
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/n4c6-b6.mat")
+    A_ = mat_suitsparse['Problem'][0][0][2].toarray()
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "Simplicial complexes from Homology from Volkmar Welker."
+
+
+def create_S20(m = None, n = None):
+    '''
+    From the Suitesparse collection, Netlib LP problem pds_10: minimize c'*x, where Ax=b, lo<=x<=hi
+    49932 x 16558
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/lp_pds_10.mat")
+    A_ = mat_suitsparse['Problem'][0][0][2].toarray().T
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "Netlib LP problem pds_10: minimize c'*x, where Ax=b, lo<=x<=hi"
+
+
+def create_S21(m = None, n = None):
+    '''
+    From the Suitesparse collection, Netlib LP problem stocfor3: minimize c'*x, where Ax=b, lo<=x<=hi
+    16675 x 23541
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/lp_stocfor3.mat")
+    A_ = mat_suitsparse['Problem'][0][0][2].toarray().T
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "Netlib LP problem stocfor3: minimize c'*x, where Ax=b, lo<=x<=hi"
+
+
+def create_S22(m = None, n = None):
+    '''
+    From the Suitesparse collection, linear programming problem, C. Meszaros test set
+    31223 x 17613
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/testbig.mat")
+    A_ = mat_suitsparse['Problem'][0][0][7].toarray().T
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "linear programming problem, C. Meszaros test set"
+
+
+def create_S23(m = None, n = None):
+    '''
+    From the Suitesparse collection, linear programming problem, C. Meszaros test set
+    36321 x 18425
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/south31.mat")
+    A_ = mat_suitsparse['Problem'][0][0][7].toarray().T
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "linear programming problem, C. Meszaros test set"
+
+
+def create_S24(m = None, n = None):
+    '''
+    From the Suitesparse collection, linear programming problem, C. Meszaros test set
+    45877 x 18906
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/dbir2.mat")
+    A_ = mat_suitsparse['Problem'][0][0][7].toarray().T
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "linear programming problem, C. Meszaros test set"
+
+
+def create_S25(m = None, n = None):
+    '''
+    From the Suitesparse collection, Combinatorial optimization as polynomial eqns, Susan Margulies, UC Davis
+    44448 x 19020
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/cat_ears_4_4.mat")
+    A_ = mat_suitsparse['Problem'][0][0][2].toarray().T
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "Combinatorial optimization as polynomial eqns, Susan Margulies, UC Davis"
+
+
+def create_S26(m = None, n = None):
+    '''
+    From the Suitesparse collection, LP lower bounds for quadratic assignment problems
+    29856 x 19728
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/nug08-3rd.mat")
+    A_ = mat_suitsparse['Problem'][0][0][7].toarray().T
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "LP lower bounds for quadratic assignment problems"
+
+
+def create_S27(m = None, n = None):
+    '''
+    From the Suitesparse collection, linear programming problem, C. Meszaros test set
+    43019 x 20894
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/route.mat")
+    A_ = mat_suitsparse['Problem'][0][0][7].toarray().T
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "linear programming problem, C. Meszaros test set"
+
+
+def create_S28(m = None, n = None):
+    '''
+    From the Suitesparse collection, linear programming problem, C. Meszaros test set
+    47235 x 22002
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/ts-palko.mat")
+    A_ = mat_suitsparse['Problem'][0][0][7].toarray().T
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "linear programming problem, C. Meszaros test set"
+
+
+def create_S29(m = None, n = None):
+    '''
+    From the Suitesparse collection, Deterministic equiv. of stochastic linear programming problem
+    47185 x 22400
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/fxm4_6.mat")
+    A_ = mat_suitsparse['Problem'][0][0][7].toarray().T
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "Deterministic equiv. of stochastic linear programming problem"
+
+
+def create_S30(m = None, n = None):
+    '''
+    From the Suitesparse collection, Linear programming problem (H. Mittelmann test set)
+    48920 x 24284
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/fome12.mat")
+    A_ = mat_suitsparse['Problem'][0][0][7].toarray().T
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "Linear programming problem (H. Mittelmann test set)"
+
+
+def create_S31(m = None, n = None):
+    '''
+    From the Suitesparse collection, Simplicial complexes from Homology from Volkmar Welker.
+    69235 x 25605
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/n4c6-b12.mat")
+    A_ = mat_suitsparse['Problem'][0][0][2].toarray().T
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "Simplicial complexes from Homology from Volkmar Welker."
+
+
+def create_S32(m = None, n = None):
+    '''
+    From the Suitesparse collection, LP sequence: pltexpa2-6, 2-16, 3_6, 3_16, 4_6
+    70364 x 26894
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/pltexpa.mat")
+    A_ = mat_suitsparse['Problem'][0][0][7].toarray().T
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "LP sequence: pltexpa2-6, 2-16, 3_6, 3_16, 4_6"
+
+
+def create_S33(m = None, n = None):
+    '''
+    From the Suitesparse collection, Combinatorial optimization as polynomial eqns, Susan Margulies, UC Davis
+    67593 x 27693
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/flower_7_4.mat")
+    A_ = mat_suitsparse['Problem'][0][0][2].toarray().T
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "Combinatorial optimization as polynomial eqns, Susan Margulies, UC Davis"
+
+
+def create_S34(m = None, n = None):
+    '''
+    From the Suitesparse collection, Netlib LP problem ken_13: minimize c'*x, where Ax=b, lo<=x<=hi
+    42659 x 28632
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/lp_ken_13.mat")
+    A_ = mat_suitsparse['Problem'][0][0][2].toarray().T
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "Netlib LP problem ken_13: minimize c'*x, where Ax=b, lo<=x<=hi"
+
+
+def create_S35(m = None, n = None):
+    '''
+    From the Suitesparse collection, LP sequence: sctap1-2r-4, 8, 8b, 27, 32, 54, 64, 108, 216, 480
+    63426 x 28830
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/sctap1-2r.mat")
+    A_ = mat_suitsparse['Problem'][0][0][7].toarray().T
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "LP sequence: sctap1-2r-4, 8, 8b, 27, 32, 54, 64, 108, 216, 480"
+
+
+def create_S36(m = None, n = None):
+    '''
+    From the Suitesparse collection, Rank deficient problem, D. Maragal, NY Power Authority
+    75077 x 33212
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/Maragal_8.mat")
+    A_ = mat_suitsparse['Problem'][0][0][2].toarray().T
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "Rank deficient problem, D. Maragal, NY Power Authority"
+
+
+def create_S37(m = None, n = None):
+    '''
+    From the Suitesparse collection, Linear programming problem (H. Mittelmann test set)
+    108175 x 33874
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/fome20.mat")
+    A_ = mat_suitsparse['Problem'][0][0][7].toarray().T
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "Linear programming problem (H. Mittelmann test set)"
+
+
+def create_S38(m = None, n = None):
+    '''
+    From the Suitesparse collection, linear programming problem, C. Meszaros test set
+    67147 x 34506
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/world.mat")
+    A_ = mat_suitsparse['Problem'][0][0][7].toarray().T
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "linear programming problem, C. Meszaros test set"
+
+
+def create_S39(m = None, n = None):
+    '''
+    From the Suitesparse collection, Simplicial complexes from Homology from Volkmar Welker.
+    52920 x 35280
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/ch7-7-b5.mat")
+    A_ = mat_suitsparse['Problem'][0][0][2].toarray().T
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "Simplicial complexes from Homology from Volkmar Welker."
+
+
+def create_S40(m = None, n = None):
+    '''
+    From the Suitesparse collection, Linear programming problem (H. Mittelmann test set)
+    97840 x 48568
+    If m and n are None returns the matrix padded with zeros (or cropped)
+    to the closest power of 2.
+    '''
+    mat_suitsparse = scipy.io.loadmat("./data/testMatrices/fome13.mat")
+    A_ = mat_suitsparse['Problem'][0][0][7].toarray().T
+    if m is None and n is None:
+        n = 2**round(log(A_.shape[1], 2))
+        m = A_.shape[0]
+        n_ = min(n, A_.shape[1])
+        A = np.zeros((m, n), dtype=A_.dtype)
+        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+    elif n is None:
+        m = min(m, A_.shape[0])
+        A = A_[0:m, :]
+    else:
+        n = min(n, A_.shape[1])
+        A = A_[:, 0:n]
+    return A, "Linear programming problem (H. Mittelmann test set)"
+
+

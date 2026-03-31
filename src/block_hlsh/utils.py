@@ -45,14 +45,11 @@ def colorFader3(c1: str, c2: str, c3: str, nCol: int): #fade (linear interpolate
         col2 = colorFader(c2, c3, nCol - n1 + 1)[1:]
         return col1 + col2
 
-def fwht_mat(A, copy = True): 
+def fwht_mat(A, m1): 
     '''
     Apply hadamard matrix using the Fast Walsh–Hadamard Transform.
     '''
     h = 1
-    m1 = A.shape[0]
-    if copy:
-        A = np.copy(A)
     while h < m1:
         for i in range(0, m1, h * 2):
             A[i:i+h, :], A[i+h:i+2*h, :] = A[i:i+h, :] + A[i+h:i+2*h, :], A[i:i+h, :] - A[i+h:i+2*h, :]

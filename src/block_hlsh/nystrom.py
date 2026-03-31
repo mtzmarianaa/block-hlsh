@@ -11,9 +11,11 @@ from math import sqrt
 try:
     from .hlsh import bd_hrht, c_hrht
     from .utils import deep_transpose
+    from .other_sketches import gaussian_sketch_1d, sparse_stack
 except ImportError:  # Support direct module execution during local debugging.
     from hlsh import bd_hrht, c_hrht
     from utils import deep_transpose
+    from other_sketches import gaussian_sketch_1d, sparse_stack
 
 # We allow parallelism in numpy operations
 from os import environ, cpu_count
@@ -60,61 +62,6 @@ def run_tsqr(A_local, comm):
     return Q_global, R_global 
 
 
-def gaussian_sketch_1d(A, l, comm, side="left", seed=257):
-    """
-    Apply a Gaussian sketch to `A` via row-wise scattering.
-
-    When `side=='left'` this computes Omega*A. When `side=='right'` it returns
-    A*Omega. Returns the assembled matrix on rank 0 plus the local chunk that
-    each process computed (useful for distributing the result).
-    """
-    rank = comm.Get_rank()
-    size = comm.Get_size()
-    if side == 'left' and rank == 0:
-        m,n = A.shape
-        # A = deep_transpose(A, A.shape[1])  # Transpose to scatter columns
-        # A = A.reshape((n, m))  # Reshape to (n, m) for scattering
-        A = A.T
-        print("Reshaped A for left multiplication: ", A.shape)
-    if rank == 0:
-        rows, cols = A.shape
-    else:
-        rows = cols = None
-    rows = comm.bcast(rows, root=0)
-    cols = comm.bcast(cols, root=0)
-    if rows % size != 0:
-        raise ValueError("Matrix rows must be divisible by the number of MPI ranks")
-    block_rows = rows // size
-    sendcounts = np.full(size, block_rows * cols, dtype=int)
-    displs = np.arange(size, dtype=int) * block_rows * cols
-    localA = np.empty((block_rows, cols), dtype=np.float64)
-    flat_send = A if rank == 0 else None
-    comm.Scatterv([flat_send, sendcounts, displs, MPI.DOUBLE], localA, root=0)
-
-    np.random.seed(seed)
-    omega = 1/sqrt(cols)*np.random.normal(scale=1.0, size=(cols, l)) if rank == 0 else None
-    omega = comm.bcast(omega, root=0)
-    local_result = localA @ omega
-    gather_counts = np.full(size, block_rows * l, dtype=int)
-    gather_displs = np.arange(size, dtype=int) * block_rows * l
-    recv_buffer = np.zeros((rows, l), dtype=np.float64) if rank == 0 else None
-    comm.Barrier()
-    comm.Gatherv(local_result, [recv_buffer, gather_counts, gather_displs, MPI.DOUBLE], root=0)
-    if rank == 0:
-        if side == 'left':
-            # print("Before transpose, recv_buffer shape: ", recv_buffer.shape)
-            # recv_buffer = deep_transpose(recv_buffer.reshape((rows, l)), l)  # Transpose back to original orientation
-            # recv_buffer = recv_buffer.reshape((l, rows))
-            recv_buffer = recv_buffer.reshape((rows, l))
-            # print("Error in multiplication left: ", np.linalg.norm(A@omega - recv_buffer.T, 'fro')/np.linalg.norm( A@omega, 'fro') )
-        else:
-            recv_buffer = recv_buffer.reshape((rows, l))
-            # print("Error in multiplication right: ", np.linalg.norm(A@omega - recv_buffer, 'fro')/np.linalg.norm( A@omega, 'fro') )
-    # if side == 'left':
-    #     local_result = comm.Scatterv(recv_buffer, local_result, root=0)
-    comm.Barrier()
-    return recv_buffer, local_result
-
 
 def run_nystrom(A: np.array, l: int, k, s: int = 1, 
                 sketching: str = 'bhlsh', 
@@ -131,7 +78,7 @@ def run_nystrom(A: np.array, l: int, k, s: int = 1,
     :param l: sketching dimension INT
     :param k: desired rank for the low rank approximation or LIST of ranks if test_mode activated
     :param s: parameter for s-hashing INT
-    :param sketching: type of sketching matrix to use options: 'gaussian', 'bhlsh'
+    :param sketching: type of sketching matrix to use options: 'gaussian', 'bhlsh', 'ss'
     :param seedLocal: local seed, specifically for the block hlsh sketching matrix
     :param seedGlobal: global seed, specifically for the block hlsh sketching matrix
     :param test_mode: if test mode activated try differen l, s, k, just one svd per s and l
@@ -155,7 +102,7 @@ def run_nystrom(A: np.array, l: int, k, s: int = 1,
         col_comm = comm
         n_local = n // P
 
-    if sketching not in ("gaussian", "bhlsh", "bd-hrht"):
+    if sketching not in ("gaussian", "bhlsh", "bd-hrht", 'ss'):
         raise ValueError(f"Unknown sketching matrix type: {sketching}")
     
     ## now we can start with the algorithm
@@ -176,7 +123,7 @@ def run_nystrom(A: np.array, l: int, k, s: int = 1,
         C = bd_hrht(A, n, n, l, comm, s, seedLocal, seedGlobal, side = 'right', rotLevel = rotLevel)
         C_j = np.zeros((n//P, l), dtype = 'float')
         comm.Scatterv(C, C_j, root = 0)
-    else: 
+    elif sketching == 'gaussian': 
         ### ELSE OMEGA IS A GAUSSIAN (KEEP THIS)
         C_full, C_j = gaussian_sketch_1d(A, l, comm, side = 'right', seed = seedGlobal)
         np.random.seed(seedGlobal)
@@ -184,6 +131,11 @@ def run_nystrom(A: np.array, l: int, k, s: int = 1,
         C_full = A @ omega
         C_j = C_full
         comm.Barrier()
+    else:
+        # Sketch is Sparse Stack
+        C_full, _ = sparse_stack(A, l, comm, side = 'right', seed = seedGlobal, testing = False)
+        C_j = np.zeros( (n//P, l), dtype = 'float')
+        comm.Scatterv(C_full, C_j, root = 0)
     step_1_time = time.time()
     ## step 2: compute B
     if sketching == "bhlsh":
@@ -195,7 +147,7 @@ def run_nystrom(A: np.array, l: int, k, s: int = 1,
     elif sketching == 'bd-hrht':
         B = bd_hrht(C_j, n, l, l, comm, s, seedLocal, seedGlobal, side = 'left', rotLevel = rotLevel, scattered = True)
         B = comm.bcast(B, root = 0)
-    else:
+    elif sketching == 'gaussian':
         ### ELSE OMEGA IS A GAUSSIAN 
         # B_full, _ = gaussian_sketch_1d(C_full if rank == 0 else None, l, comm, side = 'left', seed = seedGlobal)
         # B_full = B_full.T if rank == 0 else None
@@ -203,6 +155,11 @@ def run_nystrom(A: np.array, l: int, k, s: int = 1,
         # B = comm.bcast(B_full, root = 0)
         # print(" Error in multiplication left: ", np.linalg.norm(B - omega.T@C_full, 'fro')/np.linalg.norm(omega.T@C_full, 'fro') )
         B = omega.T @ C_full
+    else:
+        # Sketching is Sparse Stack
+        B = None
+        B, _ = sparse_stack(C_full, l, comm, side = 'left', seed = seedGlobal, testing = False)
+        B = comm.bcast(B, root = 0)
     step_2_time = time.time()
     
     ####### AFTER THIS IT'S ALL THE SAME, KEEP

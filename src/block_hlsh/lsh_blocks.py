@@ -1,6 +1,8 @@
 import numpy as np
 from math import sqrt
 from numpy.fft import fft
+import time
+from fht_cpu import fht
 try:
     from .utils import fwht_mat
 except ImportError:  # Support direct module execution during local debugging.
@@ -11,7 +13,7 @@ except ImportError:  # Support direct module execution during local debugging.
 # Uses ray to be able to parallelize when possible
 
 
-def randHadamard(Ai: np.array, seedLocal: int = 166297, rotLevel = 0):
+def randHadamard(Ai: np.array, r, seedLocal: int = 166297, rotLevel = 0):
     '''
     Randomized Hadamard transform performed on the (sub)matrix Ai.
     This matrix is defined as:
@@ -26,17 +28,26 @@ def randHadamard(Ai: np.array, seedLocal: int = 166297, rotLevel = 0):
     :param Ai: rxc matrix to which the transform is going to be applied to
     :param seedLocal: local seed for the diagonal Rademacher matrix.
     '''
-    r = Ai.shape[0]
     rng = np.random.default_rng(seedLocal)
-    D1 = np.where(rng.random(r) < 0.5, 1/sqrt(r), -1/sqrt(r))
+    D1 = np.where(rng.random(r) < 0.5, 1.0, -1.0)
     # D1 = np.array([1/sqrt(r) for _ in range(r)])
     Ai = (Ai.T*D1).T
     if rotLevel >= 0:
         for k in range(rotLevel//2):
             Ai = randGivens(Ai, seedLocal = seedLocal + 1000*k)
             Ai = mixRows(Ai, seedLocal = seedLocal + 100*k)
-    C = fwht_mat( Ai )
-    return C
+    fht( 1/sqrt(r)*Ai, axis = 0, num_threads = 0 ) # Johanne's implementation (black bock almost)
+    # if method == 'fht':
+    #     fht( 1/sqrt(r)*Ai, axis = 0, num_threads = 0 ) # Johanne's implementation (black bock almost)
+    #     print("Norm inside randHadamard with fht column: ", np.linalg.norm(Ai[:, 0]))
+    #     print("Norm inside randHadamard with fht row: ", np.linalg.norm(Ai[0, 1]))
+    #     print("Norm of the whole matrix fht: ", np.linalg.norm(Ai, 2))
+    # else:
+    #     Ai = 1/sqrt(r)*fwht_mat( Ai, r ) # With my own implementation (very slow)
+    #     print("Norm inside randHadamard with my code column: ", np.linalg.norm(Ai[:, 0]))
+    #     print("Norm inside randHadamard with my code row: ", np.linalg.norm(Ai[0, 1]))
+    #     print("Norm of the whole matrix my code: ", np.linalg.norm(Ai, 2))
+    return Ai
 
 def randHadamardDouble(Ai: np.array, seedLocal: int = 166297, rotLevel = 3):
     '''

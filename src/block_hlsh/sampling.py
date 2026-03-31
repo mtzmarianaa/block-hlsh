@@ -12,7 +12,7 @@ def sparsesign(
     *,
     seed: int | None = None,
     reproducible: bool = False,
-    return_S: bool = True,
+    return_S: bool = False,
 ) -> tuple[np.ndarray, list[int], list[int]] | coo_matrix:
     """
     Build the sparse sign embedding described in Iterative-Sketching-Is-Stable

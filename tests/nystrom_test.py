@@ -34,16 +34,19 @@ comm = MPI.COMM_WORLD
 rank = comm.Get_rank()
 size = comm.Get_size()
 # r = 100 # For big size
-r = 20 # For small size
-p = 3.0
+r = 25 # For small size
+p = 2.7
 # n = 2**14 # Size of the matrix to test, 2^13 = 8192 # Big
 n = 2**11 # Small
-ls =[ 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200, 210, 220, 230, 240, 250, 260 ] # l's to match with the small size
+# ls =[ 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200, 210, 220, 230, 240, 250, 260 ] # l's to match with the small size
+ls =[ 60, 80, 100, 120, 140, 160, 180, 200, 220, 240, 260 ]
 # ls = [50, 100, 150, 200, 250, 300, 350, 400, 450, 500, 550, 600, 650, 700, 750, 800]
 ss = [2]
 ranks = [l-10 for l in ls]
 rotLevels = [0, 2, 8, 16, 32, 64, 128, 256] # Rotation levels to consider
-compute_gaussian = True # Just for first experiment
+compute_gaussian = False # Just for first experiment
+compute_sparseStack = False # Sparse stack depending on the number of processors
+compute_blockHLSH = False # Block HLSH for different rotation levels
 nExp = 50 # Number experiments to do per random matrix, each time we generate a new random matrix (different seed)
 
 flag_p = False
@@ -99,6 +102,8 @@ if rank == 0:
 
 comm.Barrier()
 
+
+########## Best rank k approximation via SVD
 mem_dec = {}
 svd_errors = np.zeros((2, len(ranks) ))
 if rank == 0:
@@ -116,8 +121,8 @@ if rank == 0:
     svd_errors[1, :] = mem_dec["A_best_rank_k_nuclear_error"]
 comm.Barrier
 
-# Start with Gaussian, set compute_gaussian to false if not needed or already calculated
 
+########## If desiered, compute errors with Nystrom + Gaussian (equivalent for different values of p)
 if compute_gaussian:
     if rank == 0:
         gaussian_errors = np.zeros( (nExp, 2, len(ss), len(ranks) ) )
@@ -147,6 +152,44 @@ if compute_gaussian:
 if rank == 0 and not flag_p:
     print("Finished with Gaussian Nystrom, starting with 1D Nystrom")
     data[test][p_string] = {}
+
+comm.Barrier()
+
+flag = False
+
+
+########## If desired compute errors with Nystrom + Sparse Stack (number of CountSketch depends on number of processors)
+
+if rank == 0:
+    errors_here = np.zeros( (nExp, 2, len(ss), len(ranks) ) )
+    if flag_p and 'ss' + p_string in data[test].keys():
+        flag = True
+comm.bcast(flag, root = 0)
+if flag and not compute_sparseStack:
+    print("Already done this experiment with SparseStack p = ", size)
+else:
+    for i_exp in range(nExp):
+        for i_ranks in range(len(ranks)):
+            for i_ss in range(len(ss)):
+                if rank == 0:
+                    print("\nNystrom for SparseStack l = ", ls[i_ranks], " p = ", size, " for experiment = ", i_exp)
+                comm.Barrier()
+                memorized_decompositions = run_nystrom(A, ls[i_ranks], k = [ ranks[i_ranks] ], 
+                                                        sketching = 'ss', test_mode = True,
+                                                        seedLocal = random.randint(1, 500000), 
+                                                        seedGlobal = random.randint(1, 500000),
+                                                        memorized_decompositions = mem_dec)
+                if rank == 0:
+                    errors_here[i_exp, 0, i_ss, i_ranks] = memorized_decompositions["A_rank_k_spectral_error"]
+                    errors_here[i_exp, 1, i_ss, i_ranks] = memorized_decompositions["A_rank_k_nuclear_error"]
+                    # svd_errors[0, :] = memorized_decompositions["A_best_rank_k_spectral_error"]
+                    # svd_errors[1, :] = memorized_decompositions["A_best_rank_k_nuclear_error"]
+    if rank == 0:
+        # JSON friedly format
+        data[test]['ss' + p_string ] = errors_here.tolist()
+
+
+########## BLOCK HLSH
 
 comm.Barrier()
 
