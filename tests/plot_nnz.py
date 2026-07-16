@@ -115,4 +115,4 @@ ax1.set_ylabel("Sample variance")
 ax1.set_xlim([ranks[0], ranks[-1]])
 ax1.legend()
 plt.rcParams['figure.figsize'] = [18, 6]
-plt.savefig("/Users/mmartine/Library/Mobile Documents/com~apple~CloudDocs/Documents/Documents - Mariana’s MacBook Pro/EPFL/Block HRHT/Figures/ExperimentsClusterMPI/Sketch_frobErr_mnist_changeS.png")
+plt.savefig("/Users/mmartine/Library/Mobile Documents/com~apple~CloudDocs/Documents/Documents-MarianasMacBookPro/EPFL/Block HRHT/Figures/ExperimentsClusterMPI/Sketch_frobErr_mnist_changeS.png")

@@ -71,7 +71,7 @@ for li in range(len(ls)):
         s = ss[si]
         for k in range(nExp):
             start = time.time()
-            Asketch = c_hrht(A = A, m = m, n = n, l = l, comm = comm, s = s,
+            Asketch = c_hrht(A = A, m = m, n = n, l = l, comm = comm, zeta = s,
                             seedLocal = 166297 + si*(k+2) + 10*k + li, seedGlobal = 45 + si*li*k + 10*k + li, side = "left")
             end = time.time()
             if rank == 0:

@@ -46,7 +46,7 @@ size = comm.Get_size()
 # m, n = (2**11)*4, (2**7)*4
 m, n = 2**16, 2**7 # Small size
 r = int(m/size)
-pathPlots = "/Users/mmartine/Library/Mobile Documents/com~apple~CloudDocs/Documents/Documents - Mariana’s MacBook Pro/EPFL/Block HRHT/Figures/ExperimentsLeverageScores/"
+pathPlots = "/Users/mmartine/Library/Mobile Documents/com~apple~CloudDocs/Documents/Documents-MarianasMacBookPro/EPFL/Block HRHT/Figures/ExperimentsLeverageScores/"
 
 if rank == 0:
     # First test: rows of the identity sprinkled on a zero matrix

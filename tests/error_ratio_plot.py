@@ -19,25 +19,233 @@ sys.path.append(PROJECT_PATH)
 sys.path.append(SOURCE_PATH)
 sys.path.append(SCRIPTS_PATH)
 pathPlots = "/Users/mmartine/Library/Mobile Documents/com~apple~CloudDocs/Documents/"
-pathPlots += "Documents - Mariana’s MacBook Pro/EPFL/Block HRHT/Figures/error_ratio/"
+pathPlots += "Documents-MarianasMacBookPro/EPFL/Block HRHT/Figures/error_ratio/"
 
 import numpy as np
 import matplotlib.pyplot as plt
 import json
 from src.block_hlsh.utils import wesAndersonColors
 
+typeErr = 'fro'
+rL_s_toUse = ['rL0_s1', 'rL0_s4', 'rL4_s1', 'rL4_s4'] # Please select only 4
+s_toUse = ['s1', 's4'] # Select only 2
+ps = ['p8'] # Number of processors to use
+threshold_fr = 1e2
+shift = 1 # How much we shift the data to the left 
+
 cWA = wesAndersonColors()
-fName = "error_ratio_l8_1d_loc" # sketching size, which sketch, local or not
-fNameT = "time_l8_1d_loc" # sketching size, which sketch, local or not
+
+# Declare the file names 
+matNames = ['AParam'] # List with the ending of the file names to read
 
 
-# Read data error ratios
-filePathIn = "./data/ErrorRatio/" + fName + ".json"
-with open(filePathIn, 'r') as f:
-    data = json.load(f)
-f.close()
-# Read data timings
-filePathIn = "./data/ErrorRatio/" + fNameT + ".json"
-with open(filePathIn, 'r') as f:
-    dataT = json.load(f)
-f.close()
+# Read data
+list_data_errSVD = []
+list_dataT = []
+list_data_injectivity = []
+list_data_levScores = []
+
+for i in range(len(matNames)):
+    lastPart = matNames[i]
+    # Read data error ratios
+    filePathIn = "./data/ErrorRatio/error_ratio_new_" + lastPart + ".json"
+    with open(filePathIn, 'r') as f:
+        data_errSVD = json.load(f)
+    f.close()
+    list_data_errSVD.append(data_errSVD)
+    # Read data timings
+    filePathIn = "./data/ErrorRatio/time_new_" + lastPart + ".json"
+    with open(filePathIn, 'r') as f:
+        dataT = json.load(f)
+    f.close()
+    list_dataT.append(dataT)
+    # Read data injectivity
+    filePathIn = "./data/ErrorRatio/injectivity_dilation_" + lastPart + ".json"
+    with open(filePathIn, 'r') as f:
+        data_injectivity = json.load(f)
+    f.close()
+    list_data_injectivity.append(data_injectivity)
+    # Read data levScores
+    filePathIn = "./data/ErrorRatio/leverage_scores_chrht_" + lastPart + ".json"
+    with open(filePathIn, 'r') as f:
+        data_levScores = json.load(f)
+    f.close()
+    list(data_levScores).append(data_levScores)
+
+
+
+# Histogram for errors in the randSVD (one histogram per sketching type)
+errs_bhlsh = [ [], [], [], [] ]
+errs_bd_hrht = [[], []]
+errs_sparseStack = [[], []]
+errs_gaussian = []
+
+if typeErr == 'fro':
+    iErr = 1
+else:
+    iErr = 0
+
+for i0 in range(len(matNames)):
+    data_errSVD = list_data_errSVD[i0]
+    k_fracs = data_errSVD['k_fracs']
+    if 'bhlsh' in data_errSVD['tests'].keys():
+        # These experiments were done with bhlsh
+        keysMats = list( data_errSVD['tests']['bhlsh'].keys() )
+        for i1 in range( len(keysMats) ):
+            # Iterate through the different matrices we tested on
+            mName = keysMats[i1] # Name of the matrix
+            errs_SVD = np.array(data_errSVD['tests']['bhlsh'][mName]['SVD'])[iErr, :]
+            errs_SVD[errs_SVD <= 1e-14] = 1e-14
+            for i2 in range(len(rL_s_toUse)):
+                # Iterate through the rotation level + sparsity we want in bhlsh
+                rLs = rL_s_toUse[i2] 
+                errs = np.array( data_errSVD['tests']['bhlsh'][mName]['p8'][rLs] )
+                errs[errs <= 1e-14] = 1e-14
+                for i3 in range(errs.shape[0]):
+                    # Iterate through the number of experiments done, append them individually
+                    errs_nExp = errs[i3, iErr, :]
+                    fr = errs_nExp/errs_SVD
+                    fr[ fr < 1] = 1
+                    fr = fr - shift
+                    errs_bhlsh[i2] = errs_bhlsh[i2] + (fr[fr <= threshold_fr]).tolist() 
+    if 'bd-hrht' in data_errSVD['tests'].keys():
+        # These experiments were done with bd-hrht
+        keysMats = list( data_errSVD['tests']['bd-hrht'].keys() )
+        for i1 in range( len(keysMats) ):
+            # Iterate through the different matrices we tested on
+            mName = keysMats[i1] # Name of the matrix
+            errs_SVD = np.array(data_errSVD['tests']['bd-hrht'][mName]['SVD'])[iErr, :]
+            errs_SVD[errs_SVD <= 1e-14] = 1e-14
+            for i2 in range(len(s_toUse)):
+                # Iterate through the rotation level + sparsity we want in bd-hrht
+                s = s_toUse[i2] 
+                errs = np.array( data_errSVD['tests']['bd-hrht'][mName]['p8'][s] )
+                errs[errs <= 1e-14] = 1e-14
+                for i3 in range(errs.shape[0]):
+                    # Iterate through the number of experiments done, append them individually
+                    errs_nExp = errs[i3, iErr, :]
+                    fr = errs_nExp/errs_SVD
+                    fr[ fr < 1] = 1
+                    fr = fr - shift
+                    errs_bd_hrht[i2] = errs_bd_hrht[i2] + (fr[fr <= threshold_fr]).tolist() 
+    if 'sparseStack' in data_errSVD['tests'].keys():
+        # These experiments were done with bd-hrht
+        keysMats = list( data_errSVD['tests']['sparseStack'].keys() )
+        for i1 in range( len(keysMats) ):
+            # Iterate through the different matrices we tested on
+            mName = keysMats[i1] # Name of the matrix
+            errs_SVD = np.array(data_errSVD['tests']['sparseStack'][mName]['SVD'])[iErr, :]
+            errs_SVD[errs_SVD <= 1e-14] = 1e-14
+            for i2 in range(len(s_toUse)):
+                # Iterate through the rotation level + sparsity we want in sparseStack
+                s = s_toUse[i2] 
+                errs = np.array( data_errSVD['tests']['sparseStack'][mName]['p8'][s] )
+                errs[errs <= 1e-14] = 1e-14
+                for i3 in range(errs.shape[0]):
+                    # Iterate through the number of experiments done, append them individually
+                    errs_nExp = errs[i3, iErr, :]
+                    fr = errs_nExp/errs_SVD
+                    fr[ fr < 1 ] = 1
+                    fr = fr - shift
+                    errs_sparseStack[i2] = errs_sparseStack[i2] + (fr[fr <= threshold_fr]).tolist()
+    if 'gaussian' in data_errSVD['tests'].keys():
+        # These experiments were done with bd-hrht
+        keysMats = list( data_errSVD['tests']['gaussian'].keys() )
+        for i1 in range( len(keysMats) ):
+            # Iterate through the different matrices we tested on
+            mName = keysMats[i1] # Name of the matrix
+            errs_SVD = np.array(data_errSVD['tests']['gaussian'][mName]['SVD'])[iErr, :]
+            errs_SVD[errs_SVD <= 1e-14] = 1e-14
+            # Iterate through the rotation level + sparsity we want in gaussian
+            errs = np.array( data_errSVD['tests']['gaussian'][mName]['p8'] )
+            errs[errs <= 1e-14] = 1e-14
+            for i3 in range(errs.shape[0]):
+                # Iterate through the number of experiments done, append them individually
+                errs_nExp = errs[i3, iErr, :]
+                fr = errs_nExp/errs_SVD
+                fr[ fr < 1 ] = 1
+                fr = fr - shift
+                errs_gaussian = errs_gaussian + (fr[fr <= threshold_fr]).tolist() 
+
+###################
+# Plot the histograms
+# BHLSH
+plt.figure()
+plt.hist( errs_bhlsh[0], 100, range = [0, 3], color = cWA[21] )
+plt.ylabel('Counts')
+if shift > 0:
+    plt.xlabel('Ratio rSVD/SVD - '+ str(shift) + ' error, bhlsh rL = 0, s = 1')
+else:
+    plt.xlabel('Ratio rSVD/SVD error, bhlsh rL = 0, s = 1')
+
+plt.figure()
+plt.hist( errs_bhlsh[1], 100, range = [0, 3], color = cWA[21] )
+plt.ylabel('Counts')
+if shift > 0:
+    plt.xlabel('Ratio rSVD/SVD - '+ str(shift) + ' error, bhlsh rL = 0, s = 4')
+else:
+    plt.xlabel('Ratio rSVD/SVD error, bhlsh rL = 0, s = 4')
+
+plt.figure()
+plt.hist( errs_bhlsh[2], 100, range = [0, 3], color = cWA[21] )
+plt.ylabel('Counts')
+if shift > 0:
+    plt.xlabel('Ratio rSVD/SVD - '+ str(shift) + ' error, bhlsh rL = 4, s = 1')
+else:
+    plt.xlabel('Ratio rSVD/SVD error, bhlsh rL = 4, s = 1')
+
+plt.figure()
+plt.hist( errs_bhlsh[3], 100, range = [0, 3], color = cWA[21] )
+plt.ylabel('Counts')
+if shift > 0:
+    plt.xlabel('Ratio rSVD/SVD - '+ str(shift) + ' error, bhlsh rL = 4, s = 4')
+else:
+    plt.xlabel('Ratio rSVD/SVD error, bhlsh rL = 4, s = 4')
+
+
+# bd_hrht
+plt.figure()
+plt.hist( errs_bd_hrht[0], 100, range = [0, 3], color = cWA[20] )
+plt.ylabel('Counts')
+if shift > 0:
+    plt.xlabel('Ratio rSVD/SVD - '+ str(shift) + ' error, bd-hrht, s = 1')
+else:
+    plt.xlabel('Ratio rSVD/SVD error, bd-hrht, s = 1')
+
+plt.figure()
+plt.hist( errs_bd_hrht[1], 100, range = [0, 3], color = cWA[20] )
+plt.ylabel('Counts')
+if shift > 0:
+    plt.xlabel('Ratio rSVD/SVD - '+ str(shift) + ' error, bd-hrht, s = 4')
+else:
+    plt.xlabel('Ratio rSVD/SVD error, bd-hrht, s = 4')
+
+
+# SparseStack
+plt.figure()
+plt.hist( errs_sparseStack[0], 100, range = [0, 3], color = cWA[22] )
+plt.ylabel('Counts')
+if shift > 0:
+    plt.xlabel('Ratio rSVD/SVD - '+ str(shift) + ' error, sparseStack, s = 1')
+else:
+    plt.xlabel('Ratio rSVD/SVD error, sparseStack, s = 1')
+
+plt.figure()
+plt.hist( errs_sparseStack[1], 100, range = [0, 3], color = cWA[22] )
+plt.ylabel('Counts')
+if shift > 0:
+    plt.xlabel('Ratio rSVD/SVD - '+ str(shift) + ' error, sparseStack, s = 4')
+else:
+    plt.xlabel('Ratio rSVD/SVD error, sparseStack, s = 4')
+
+
+# Gaussian
+plt.figure()
+plt.hist( errs_gaussian, 100, range = [0, 3], color = cWA[23] )
+plt.ylabel('Counts')
+if shift > 0:
+    plt.xlabel('Ratio rSVD/SVD - '+ str(shift) + ' error, gaussian')
+else:
+    plt.xlabel('Ratio rSVD/SVD error, gaussian')
+
+

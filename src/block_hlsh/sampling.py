@@ -1,56 +1,82 @@
 # Sampling matrices
 
-
 import numpy as np
 from math import sqrt
 from scipy.sparse import coo_matrix
+
 
 def sparsesign(
     d: int,
     m: int,
     zeta: int,
     *,
-    seed: int | None = None,
-    reproducible: bool = False,
+    seed=None,
+    scale=None,
     return_S: bool = False,
-) -> tuple[np.ndarray, list[int], list[int]] | coo_matrix:
+    reproducible: bool = False,  # kept for API compatibility, ignored
+    global_d=None,
+    row_start: int = 0,
+):
     """
-    Build the sparse sign embedding described in Iterative-Sketching-Is-Stable
-    (their MATLAB MEX `sparsesign`). citeturn5view0
+    Sparse sign matrix (OSNAP) using the Camano/Epperly block structure.
 
-    If `return_S` is False, the `(data, rows, cols)` tuple is returned so it can
-    be consumed exactly like `s_hashing`.
+    Standard mode (global_d=None):
+      The d rows are divided into `zeta` blocks of roughly equal size.
+      Each column gets exactly one NZ per block. scale defaults to 1/sqrt(zeta).
+
+    Distributed mode (global_d given):
+      Block structure is built for global_d rows but only NZs whose global row
+      falls in [row_start, row_start+d) are emitted; output rows are re-indexed
+      to [0, d). Use the same seed on every rank for consistent global structure.
+
+    Returns (data_array, rows_list, cols_list) unless return_S=True.
     """
-    if zeta <= 0:
-        raise ValueError("zeta must be positive")
-    if d <= 0 or m <= 0:
-        raise ValueError("d and m must be positive integers")
+    d, m, zeta = int(d), int(m), int(zeta)
+    if zeta <= 0 or d <= 0 or m <= 0:
+        empty = np.array([], dtype=np.float64)
+        if return_S:
+            return coo_matrix((d, m), dtype=np.float64)
+        return empty, [], []
+
+    l_total = int(global_d) if global_d is not None else d
+    nnz = min(zeta, l_total)
+    if scale is None:
+        scale = 1.0 / sqrt(nnz)
+
+    # Block boundaries for l_total rows: first r blocks have size q+1, rest q
+    q, r = divmod(l_total, nnz)
+    blk_sizes  = np.where(np.arange(nnz) < r, q + 1, q)
+    blk_starts = np.empty(nnz, dtype=np.intp)
+    if r > 0:
+        blk_starts[:r] = np.arange(r) * (q + 1)
+    blk_starts[r:] = r * (q + 1) + np.arange(nnz - r) * q
+
     rng = np.random.default_rng(seed)
-    base_seed = seed if seed is not None else 0
-    data: list[float] = []
-    rows: list[int] = []
-    cols: list[int] = []
-    nonzeros = min(zeta, d)
+    offsets   = rng.integers(0, blk_sizes[:, None], size=(nnz, m))  # (nnz, m)
+    global_rows = blk_starts[:, None] + offsets                      # (nnz, m)
+    sign_bits = rng.integers(0, 2, size=(nnz, m), dtype=np.int8)
+    vals = np.where(sign_bits, scale, -scale).astype(np.float64)
 
-    for j in range(m):
-        if reproducible:
-            column_rng = np.random.default_rng(base_seed + j)
-        else:
-            column_rng = rng
-        indices = column_rng.choice(d, size=nonzeros, replace=False)
-        signs = column_rng.choice([-1.0, 1.0], size=nonzeros)
-        scaling = 1.0 / sqrt(zeta)
-        data.extend(signs * scaling)
-        rows.extend(indices.tolist())
-        cols.extend([j] * nonzeros)
+    if global_d is not None:
+        # Filter to this rank's row range and re-index
+        row_end = row_start + d
+        mask     = (global_rows >= row_start) & (global_rows < row_end)
+        loc_rows = (global_rows[mask] - row_start)
+        col_arr  = np.tile(np.arange(m, dtype=np.intp), nnz).reshape(nnz, m)[mask]
+        fvals    = vals[mask]
+        if return_S:
+            return coo_matrix((fvals, (loc_rows, col_arr)), shape=(d, m))
+        return fvals, loc_rows.tolist(), col_arr.tolist()
+    else:
+        row_arr = global_rows.ravel()
+        col_arr = np.tile(np.arange(m, dtype=np.intp), nnz)
+        fvals   = vals.ravel()
+        if return_S:
+            return coo_matrix((fvals, (row_arr, col_arr)), shape=(d, m))
+        return fvals, row_arr.tolist(), col_arr.tolist()
 
-    if return_S:
-        return coo_matrix(
-            (np.array(data, dtype=np.float64), (rows, cols)), shape=(d, m)
-        )
-    return np.array(data, dtype=np.float64), rows, cols
 
-def s_hashing(l: int, r: int, s: int, seedGlobal: int = 257, return_S = False):
+def s_hashing(l: int, r: int, s: int, seedGlobal: int = 257, return_S=False):
     '''
     Constructs an s hashing matrix, i.e. an l x r sparse matrix
     with s nonzero elements per column THIS IS A SCIPY COO SPARSE MATRIX
@@ -88,4 +114,3 @@ def lss_s_hashing(l: int, r: int, s: int, lev_scores: list, seedGlobal: int = 25
             rng_signs = np.random.default_rng(seedGlobal + j)
             S[locations[j], j] = rng_signs.choice(np.array([-1.0, 1.0]), size=min(l, s * ceil_lev_scores[j]))
     return S
-    

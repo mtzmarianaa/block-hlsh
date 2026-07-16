@@ -11,12 +11,12 @@ try:
     from .lsh import bd_randHadamard, c_randHadamard
     from .sampling import s_hashing
     from .utils import deep_transpose
-    from .other_sketches import sparse_stack, sparse_stack_bcast
+    from .other_sketches import sparse_stack, sparse_stack_bcast, sparse_stack_local
 except ImportError:  # Support direct module execution during local debugging.
     from lsh import bd_randHadamard, c_randHadamard
     from sampling import s_hashing
     from utils import deep_transpose
-    from other_sketches import sparse_stack, sparse_stack_bcast
+    from other_sketches import sparse_stack, sparse_stack_bcast, sparse_stack_local
 
 
 '''
@@ -32,7 +32,7 @@ transform.
 
 def c_hrht(A: np.array, m: int, n: int, l: int, comm: MPI.Comm,
             seedLocal: int = 166297, seedGlobal: int = 257, side: str = "left", 
-            rotLevel: int = 5, timings = False):
+            rotLevel: int = 5, timings = True, zeta = 1):
     '''
     Column block hashed randomized Hadamard transform (c-block HRHT) distributed among p processors
         Omega = S*[HD HD ... HD]
@@ -69,7 +69,7 @@ def c_hrht(A: np.array, m: int, n: int, l: int, comm: MPI.Comm,
                         seedLocal = seedLocal, rotLevel = rotLevel, timings = True)
         A_sketch, _, t_S = sparse_stack(A_had, m//size, n, l, comm, 
                                               seed = seedGlobal, testing = False,
-                                              timings = True)
+                                              timings = True, zeta = zeta)
         comm.Barrier()
         # if rank == 0:
         #     _, S_had, _ = np.linalg.svd(A_had, full_matrices = False)
@@ -89,6 +89,7 @@ def c_hrht(A: np.array, m: int, n: int, l: int, comm: MPI.Comm,
                         seedLocal = seedLocal, rotLevel = rotLevel, timings = False)
         A_sketch, _ = sparse_stack_bcast(A_had, m//size, n, l, comm, 
                                               seed = seedGlobal, 
+                                              zeta = zeta,
                                               timings = False)
         if side == 'right':
             A_sketch = deep_transpose(A_sketch, A_sketch.shape[1]).reshape((A_sketch.shape[1], A_sketch.shape[0])) if rank == 0 else None
@@ -100,7 +101,7 @@ def bd_hrht(A: np.array, m: int, n: int, l: int, comm: MPI.Comm,
             seedLocal: int = 166297, 
             seedGlobal: int = 257, 
             side: str = "left", 
-            timings = False):
+            timings = True, zeta = 1):
     '''
     Column block hashed randomized Hadamard transform (c-block HRHT) distributed among p processors
         Omega = S*[HD HD ... HD]
@@ -128,32 +129,26 @@ def bd_hrht(A: np.array, m: int, n: int, l: int, comm: MPI.Comm,
     m_local = m // size
 
     if timings:
-        A_had, t_had = bd_randHadamard(A = A, m = m, n = n, comm = comm, 
+        A_had, t_had = bd_randHadamard(A = A, m = m, n = n, comm = comm,
                            seedLocal = seedLocal,
                            gather = False, timings = True)
-        # But A_had is scattered so we apply the sparse stack also scattered
-        A_sketch_local, _, t_S = sparse_stack(A_had, m_local, n, l, comm, 
-                                    seed = seedGlobal + rank, testing = False,
-                                    timings = True)
-        # Then we need to reduce the sketch to the root
-        t_start = time.time()
-        A_sketch = np.zeros((l, n), dtype=np.float64) if rank == 0 else None
-        comm.Reduce(A_sketch_local, A_sketch, op = MPI.SUM, root = 0)
-        t_end = time.time() - t_start
+        # A_had is scattered, so apply the sparse stack on the local blocks
+        # directly (it rank-offsets the seed and reduces to the root itself)
+        A_sketch, _, t_S = sparse_stack_local(A_had, m_local, n, l, comm,
+                                    seed = seedGlobal, testing = False,
+                                    timings = True, zeta = zeta)
         if side == 'right':
             A_sketch = deep_transpose(A_sketch, A_sketch.shape[1]).reshape((A_sketch.shape[1], A_sketch.shape[0])) if rank == 0 else None
-        return A_sketch, t_had + t_S + t_end
+        return A_sketch, t_had + t_S
     else:
-        A_had = bd_randHadamard(A = A, m = m, n = n, comm = comm, 
+        A_had = bd_randHadamard(A = A, m = m, n = n, comm = comm,
                            seedLocal = seedLocal,
                            gather = False, timings = False)
-        # But A_had is scattered so we apply the sparse stack also scattered
-        A_sketch_local = sparse_stack(A_had, m_local, n, l, comm, 
-                                    seed = seedGlobal + rank, testing = False,
-                                    timings = False)
-        # Then we need to reduce the sketch to the root
-        A_sketch = np.zeros((l, n), dtype=np.float64) if rank == 0 else None
-        comm.Reduce(A_sketch_local, A_sketch, op = MPI.SUM, root = 0)
+        # A_had is scattered, so apply the sparse stack on the local blocks
+        # directly (it rank-offsets the seed and reduces to the root itself)
+        A_sketch, _ = sparse_stack_local(A_had, m_local, n, l, comm,
+                                    seed = seedGlobal, testing = False,
+                                    timings = False, zeta = zeta)
         if side == 'right':
             A_sketch = deep_transpose(A_sketch, A_sketch.shape[1]).reshape((A_sketch.shape[1], A_sketch.shape[0])) if rank == 0 else None
         return A_sketch

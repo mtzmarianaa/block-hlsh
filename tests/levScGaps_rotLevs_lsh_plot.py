@@ -34,7 +34,7 @@ from src.block_hlsh.utils import wesAndersonColors
 
 fName = './data/rotLevel/levScGaps_16_10.json' # Where to save the results in json format
 pathPlots = "/Users/mmartine/Library/Mobile Documents/com~apple~CloudDocs/Documents/"
-pathPlots += "Documents - Mariana’s MacBook Pro/EPFL/Block HRHT/Figures/Paper_extended/"
+pathPlots += "Documents-MarianasMacBookPro/EPFL/Block HRHT/Figures/Paper_extended/"
 
 # Read data
 with open(fName, 'r') as f:
@@ -75,7 +75,7 @@ for i in range(nMats):
 for k in range(len(rotLevs)):
     ii = k//2
     jj = k%2
-    axs[ii,jj].set_title("Leverage score gaps $\Psi_{" + str(rotLevs[k]//2) + "}$", fontsize = 18)
+    [ii,jj].set_title("Leverage score gaps $\Psi_{" + str(rotLevs[k]//2) + "}$", fontsize = 18)
     axs[ii,jj].set_xlabel("p", fontsize = 14)
     axs[ii,jj].set_xlabel("p", fontsize = 14)
     axs[ii,jj].set_ylim(0, 1)

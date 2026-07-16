@@ -34,7 +34,7 @@ from src.block_hlsh.utils import wesAndersonColors
 
 fName = './data/rotLevel/lshTimes_16_10.json' # Where to save the results in json format
 pathPlots = "/Users/mmartine/Library/Mobile Documents/com~apple~CloudDocs/Documents/"
-pathPlots += "Documents - Mariana’s MacBook Pro/EPFL/Block HRHT/Figures/Paper_extended/"
+pathPlots += "Documents-MarianasMacBookPro/EPFL/Block HRHT/Figures/Paper_extended/"
 
 # Read data
 with open(fName, 'r') as f:

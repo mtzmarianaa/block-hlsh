@@ -93,8 +93,33 @@ def createTestMatrix(m = None, n = None, test = 1, mode = "orth", p = 0.5, r = 1
     return A, dec
 
 
+def createRightHandSide(m = None, test = 1):
+    '''
+    Function to create one right hand side of size n x 1.
+    IN:
+         :param m, int: size
+         :param test int: number of the matrix that should be created
+    '''
+    # if type(test == list):
+    #     raise ValueError("Function used to create only one test matrix, use createTestMatrices instead")
+    pref = "b"
+    func_name = "create_" + pref + str(test)
+    A, dec = globals()[func_name](m)
+    return A, dec
+
+
 # Matrices starting with V are orthogonal matrices, matrices
 # starting with A are not
+
+def create_V0(m,n):
+    '''
+    Test matrix 0: n x n Identity and then block of zeros
+    '''
+    E1 = np.eye(n,n)
+    V1 = np.zeros((m,n))
+    V1[0:n, :] = E1
+    V1 = np.ascontiguousarray(V1)
+    return V1, "Block of identity matrix and zeros"
 
 def create_V1(m,n):
     '''
@@ -694,6 +719,28 @@ def create_A15(m, n, p = 1.2, r = 250, procs = 2):
     np.fill_diagonal(A, diag)
     return A, "Scattered exponential decay diagonal matrix"
 
+def create_A16(m, n, r, coherence_t = 0.5, seed = 166297, tail=1e-3, decay=0.9):
+    '''
+    Matrix with desired coherence and rank
+    '''
+    np.random.seed(seed)
+    U, _ = qr(np.random.normal(size = (m,r)), 'reduced')
+    E = np.zeros((n, r))
+    E[np.arange(r), np.arange(r)] = 1.0     # coordinate sub.
+    np.random.seed(seed + 1)
+    R, _ = qr(np.random.normal(size = (n,r)))                        # random sub.
+    V = (1 - coherence_t) * E + coherence_t * R
+    Vr, _ = qr(V)                                                 # re-orthonormalise
+    sigma = decay ** np.arange(r) * 10.0                          # signal spectrum
+    A = (U * sigma[None, :]) @ (Vr[:, 0:r]).T
+    np.random.seed(seed + 1)
+    A = A + tail * np.random.normal(size = (m,n))                    # dense tail/noise
+    # # recompute the *true* top-r right singular subspace of the realised A
+    # _, _, Vt = svd(A, full_matrices=False)
+    # Vr_true = Vt[:r, :].T
+    return A, "Coherence controlled"
+
+
 # The following matrices are from the Suitsparse collection
 
 def create_S1(m = None, n = None):
@@ -707,10 +754,10 @@ def create_S1(m = None, n = None):
     A_ = mat_suitsparse['Problem']['A'][0][0].toarray()
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -731,10 +778,10 @@ def create_S2(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][2].toarray()
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -750,18 +797,19 @@ def create_S3(m = None, n = None):
     17,640 x 1,512
     If m and n are None returns the matrix padded with zeros (or cropped)
     to the closest power of 2.
+    FINAL SIZE is m is non, n is none 8192
     '''
     mat_suitsparse = scipy.io.loadmat("./data/testMatrices/ch7-9-b2.mat")
     A_ = mat_suitsparse['Problem'][0][0][2].toarray()
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, 4*n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
-        A[0:A_.shape[0], n_:2*n_] = A_[:, 0:n_]
-        A[0:A_.shape[0], 2*n_:3*n_] = A_[:, 0:n_]
-        A[0:A_.shape[0], 3*n_:] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
+        A[0:m, n_:2*n_] = A_[0:m, 0:n_]
+        A[0:m, 2*n_:3*n_] = A_[0:m, 0:n_]
+        A[0:m, 3*n_:4*n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -782,10 +830,10 @@ def create_S4(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][2].toarray()
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -806,10 +854,10 @@ def create_S5(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][2].toarray()
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -830,10 +878,10 @@ def create_S6(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][2].toarray()
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -854,10 +902,10 @@ def create_S7(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][2].toarray()
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -878,10 +926,10 @@ def create_S8(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][2].toarray()
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -902,10 +950,10 @@ def create_S9(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][2].toarray()
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -926,10 +974,10 @@ def create_S10(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][2].toarray()
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -950,10 +998,10 @@ def create_S11(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][2].toarray()
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -974,10 +1022,10 @@ def create_S12(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][2].toarray()
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -998,10 +1046,10 @@ def create_S13(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][2].toarray()
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -1022,10 +1070,10 @@ def create_S14(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][2].toarray()
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -1046,10 +1094,10 @@ def create_S15(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][2].toarray()
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -1070,10 +1118,10 @@ def create_S16(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][0].toarray()
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -1094,10 +1142,10 @@ def create_S17(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][2].toarray()
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -1118,10 +1166,10 @@ def create_S18(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][2].toarray()
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -1142,10 +1190,10 @@ def create_S19(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][2].toarray()
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -1166,10 +1214,10 @@ def create_S20(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][2].toarray().T
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -1190,10 +1238,10 @@ def create_S21(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][2].toarray().T
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -1214,10 +1262,10 @@ def create_S22(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][7].toarray().T
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -1238,10 +1286,10 @@ def create_S23(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][7].toarray().T
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -1262,10 +1310,10 @@ def create_S24(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][7].toarray().T
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -1286,10 +1334,10 @@ def create_S25(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][2].toarray().T
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -1310,10 +1358,10 @@ def create_S26(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][7].toarray().T
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -1334,10 +1382,10 @@ def create_S27(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][7].toarray().T
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -1358,10 +1406,10 @@ def create_S28(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][7].toarray().T
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -1382,10 +1430,10 @@ def create_S29(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][7].toarray().T
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -1406,10 +1454,10 @@ def create_S30(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][7].toarray().T
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -1430,10 +1478,10 @@ def create_S31(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][2].toarray().T
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -1454,10 +1502,10 @@ def create_S32(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][7].toarray().T
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -1478,10 +1526,10 @@ def create_S33(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][2].toarray().T
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -1502,10 +1550,10 @@ def create_S34(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][2].toarray().T
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -1526,10 +1574,10 @@ def create_S35(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][7].toarray().T
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -1550,10 +1598,10 @@ def create_S36(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][2].toarray().T
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -1574,10 +1622,10 @@ def create_S37(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][7].toarray().T
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -1598,10 +1646,10 @@ def create_S38(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][7].toarray().T
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -1622,10 +1670,10 @@ def create_S39(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][2].toarray().T
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -1646,10 +1694,10 @@ def create_S40(m = None, n = None):
     A_ = mat_suitsparse['Problem'][0][0][7].toarray().T
     if m is None and n is None:
         n = 2**round(log(A_.shape[1], 2))
-        m = A_.shape[0]
+        m = ( A_.shape[0] // 16 ) * 16
         n_ = min(n, A_.shape[1])
         A = np.zeros((m, n), dtype=A_.dtype)
-        A[0:A_.shape[0], 0:n_] = A_[:, 0:n_]
+        A[0:m, 0:n_] = A_[0:m, 0:n_]
     elif n is None:
         m = min(m, A_.shape[0])
         A = A_[0:m, :]
@@ -1658,4 +1706,37 @@ def create_S40(m = None, n = None):
         A = A_[:, 0:n]
     return A, "Linear programming problem (H. Mittelmann test set)"
 
+
+## Right hand sides
+
+def create_b0(m, n = None, seed = 166297):
+    '''
+    Right hand side vector b = [x* e]'
+    with e Gaussian normal
+    '''
+    if n is None:
+        n = m // 2
+    b = np.ones((m, 1))
+    np.random.seed(seed)
+    b[n:] = np.random.normal(size = (m - n, 1))
+    return b, "Block of ones, block of Gaussian"
+
+
+def create_b1(m, seed = 166297, nnz = 10):
+    '''
+    Ones at random locations
+    '''
+    b = np.zeros((m, 1))
+    np.random.seed(seed)
+    ind = np.random.choice(np.arange(m), size = nnz, replace = False)
+    b[ind] = 1
+    return b, "Ones at random locations"
+
+def create_b2(m, seed = 166297):
+    '''
+    Gaussian vector
+    '''
+    np.random.seed(seed)
+    b = np.random.normal(size = (m, 1))
+    return b, "Gaussian vector"
 

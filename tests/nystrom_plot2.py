@@ -17,7 +17,7 @@ sys.path.append(PROJECT_PATH)
 sys.path.append(SOURCE_PATH)
 sys.path.append(SCRIPTS_PATH)
 pathPlots = "/Users/mmartine/Library/Mobile Documents/com~apple~CloudDocs/Documents/"
-pathPlots += "Documents - Mariana’s MacBook Pro/EPFL/Block HRHT/Figures/MNIST/bd/"
+pathPlots += "Documents-MarianasMacBookPro/EPFL/Block HRHT/Figures/MNIST/bd/"
 
 import numpy as np
 import matplotlib.pyplot as plt
