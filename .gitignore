@@ -20,3 +20,11 @@ GTAGS
 *.out
 *.DS_Store
 *.sh
+*.log
+*.dylib
+*.make
+*.ts
+*.marks
+*.yaml
+*.md
+*.js
