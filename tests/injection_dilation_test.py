@@ -38,7 +38,7 @@ from src.block_hlsh.cpp_interface import bd_hrht_cpp as bd_hrht
 # from src.block_hlsh.hlsh import bd_hrht
 from src.block_hlsh.cpp_interface import c_rand_hadamard_cpp as c_rand_hadamard
 from tests.createTestMatrices import createTestMatrix
-import time
+import copy
 
 
 fNameDil = "./data/ErrorRatio/injectivity_dilation_orth.json"
@@ -53,17 +53,18 @@ nBlocks = 'p' + str(size)
 
 sketchings = ['bhlsh', 'bd-hrht', 'sparseStack', 'gaussian']
 rotLevels = [0, 8, 16]
-nExp = 3
+nExp = 10
 
 # Target ranks as fractions of m: k = int(k_frac * n)
-k_fracs = [1.5, 2, 3, 4, 5]
+k_fracs = [1.05, 1.1, 1.5, 2]
 
 # Sparsity values for sparse sign sketching matrix (non-zeros per column)
 # s_values = [1, 2, 4]
 s_values = [1, 4]
 
 # V matrices (semi-orthogonal test matrices)
-matsV = [2, 3, 4, 6, 8, 10, 13, 14, 15, 19, 20, 36, 37, 38]
+# matsV = [0, 1, 2, 3, 4, 6, 8, 10, 13, 14, 15, 19, 20, 36, 37, 38]
+matsV = [0, 1, 2, 6, 15]
 
 # Sizes for V 
 sizesV = [ [2**15, 2**7], [2**15, 2**8], [2**15, 2**9], [2**15, 2**10] ]
@@ -73,6 +74,15 @@ def saveFiles(data, fName):
     with open(fName, 'w') as f:
         json.dump(data, f)
     f.close()
+
+
+def appendOrCreate(container, key, newArr):
+    # If key already holds experiments from a previous run, append the new
+    # experiments along axis 0 (the experiment axis); otherwise store them.
+    if key in container and isinstance(container[key], list) and len(container[key]) > 0:
+        container[key] = np.concatenate([np.array(container[key]), newArr], axis=0).tolist()
+    else:
+        container[key] = newArr.tolist()
 
 
 ####### SET UP DICTIONARY
@@ -99,9 +109,9 @@ if rank == 0:
         data['tests']['gaussian'] = {}
         data['tests']['sparseStack'] = {}
         data['tests']['bd-hrht'] = {}
-        dataDil = data
-        dataTime = data
-        dataLev = data
+        dataDil = copy.deepcopy(data)
+        dataTime = copy.deepcopy(data)
+        dataLev = copy.deepcopy(data)
         dataLev['c-hadamard'] = {} # Leverage scores after just applying the 1d hadamard
 
 
@@ -142,7 +152,7 @@ for i1 in range(len(matsV)):
             continue
         m = comm.bcast(m, root=0)
         n = comm.bcast(n, root=0)
-        ls = [int(k_frac * n) for k_frac in k_fracs]
+        ls = [8*round((k_frac * n)/8) for k_frac in k_fracs]
         comm.Barrier()
         # Leverage scores of A after block Hadamard (c_hrht first step)
         if m % size == 0:
@@ -169,7 +179,7 @@ for i1 in range(len(matsV)):
                             print('SVD for leverage scores did not converge, skipping')
                         
             if rank == 0:
-                dataLev['c-hadamard'][mat_key][nBlocks] = levScores_gap_randHad.tolist()
+                appendOrCreate(dataLev['c-hadamard'][mat_key], nBlocks, levScores_gap_randHad)
                 saveFiles(dataLev, fNameLev)
                 print("Saving intermediate leverage scores data to disk")
         if 'bhlsh' in sketchings:
@@ -194,15 +204,11 @@ for i1 in range(len(matsV)):
                         dilRand = np.zeros((nExp, 2, len(ls)))
                         levRand = np.zeros((nExp, len(ls)))
                         timeRand = np.zeros((nExp, len(ls)))
-                        if 'rL' + str(rotLevel) + '_s' + str(s) not in dataHereDil:
-                            dataHereDil['rL' + str(rotLevel) + '_s' + str(s)] = {}
-                            dataHereLev['rL' + str(rotLevel) + '_s' + str(s)] = {}
-                            dataHereTime['rL' + str(rotLevel) + '_s' + str(s)] = {}
                     for i3 in range(nExp):
                         for i4 in range(len(ls)):
                             seedLocal = random.randint(0, 100000)
                             seedGlobal = random.randint(0, 100000)
-                            Asketch, t_c_hrht = c_hrht(A, n, m, ls[i4], comm, seedLocal=seedLocal, seedGlobal=seedGlobal, rotLevel=rotLevel, zeta=s)
+                            Asketch, t_c_hrht = c_hrht(A, m, n, ls[i4], comm, seedLocal=seedLocal, seedGlobal=seedGlobal, rotLevel=rotLevel, zeta=s)
                             if rank == 0:
                                 try:
                                     if not np.all(np.isfinite(Asketch)):
@@ -228,9 +234,9 @@ for i1 in range(len(matsV)):
                                         "Leverage scores gap: ", levRand[i3, i4])
                                 print("\n Time to sketch ", t_c_hrht, " seconds\n")
                     if rank == 0:
-                        dataHereLev['rL' + str(rotLevel) + '_s' + str(s)] = levRand.tolist()
-                        dataHereDil['rL' + str(rotLevel) + '_s' + str(s)] = dilRand.tolist()
-                        dataHereTime['rL' + str(rotLevel) + '_s' + str(s)] = timeRand.tolist()
+                        appendOrCreate(dataHereLev, 'rL' + str(rotLevel) + '_s' + str(s), levRand)
+                        appendOrCreate(dataHereDil, 'rL' + str(rotLevel) + '_s' + str(s), dilRand)
+                        appendOrCreate(dataHereTime, 'rL' + str(rotLevel) + '_s' + str(s), timeRand)
             if rank == 0:
                 dataDil['tests']['bhlsh'][mat_key][nBlocks] = dataHereDil
                 print("Datadil here: ", dilRand)
@@ -261,15 +267,11 @@ for i1 in range(len(matsV)):
                         dilRand = np.zeros((nExp, 2, len(ls)))
                         levRand = np.zeros((nExp, len(ls)))
                         timeRand = np.zeros((nExp, len(ls)))
-                        if 's' + str(s) not in dataHereDil:
-                            dataHereDil['s' + str(s)] = {}
-                            dataHereLev['s' + str(s)] = {}
-                            dataHereTime['s' + str(s)] = {}
                     for i3 in range(nExp):
                         for i4 in range(len(ls)):
                             seedLocal = random.randint(0, 100000)
                             seedGlobal = random.randint(0, 100000)
-                            Asketch, t_BD = bd_hrht(A, n, m, ls[i4], comm, seedLocal=seedLocal, seedGlobal=seedGlobal, zeta=s)
+                            Asketch, t_BD = bd_hrht(A, m, n, ls[i4], comm, seedLocal=seedLocal, seedGlobal=seedGlobal, zeta=s)
                             if rank == 0:
                                 try:
                                     if not np.all(np.isfinite(Asketch)):
@@ -293,9 +295,9 @@ for i1 in range(len(matsV)):
                                         "Leverage scores gap: ", levRand[i3, i4])
                                 print("\n Time to sketch ", t_BD, " seconds\n")
                     if rank == 0:
-                        dataHereLev['s' + str(s)] = levRand.tolist()
-                        dataHereDil['s' + str(s)] = dilRand.tolist()
-                        dataHereTime['s' + str(s)] = timeRand.tolist()
+                        appendOrCreate(dataHereLev, 's' + str(s), levRand)
+                        appendOrCreate(dataHereDil, 's' + str(s), dilRand)
+                        appendOrCreate(dataHereTime, 's' + str(s), timeRand)
             if rank == 0:
                 dataDil['tests']['bd-hrht'][mat_key][nBlocks] = dataHereDil
                 dataLev['tests']['bd-hrht'][mat_key][nBlocks] = dataHereLev
@@ -325,15 +327,11 @@ for i1 in range(len(matsV)):
                         dilRand = np.zeros((nExp, 2, len(ls)))
                         levRand = np.zeros((nExp, len(ls)))
                         timeRand = np.zeros((nExp, len(ls)))
-                        if 's' + str(s) not in dataHereDil:
-                            dataHereDil['s' + str(s)] = {}
-                            dataHereLev['s' + str(s)] = {}
-                            dataHereTime['s' + str(s)] = {}
                     for i3 in range(nExp):
                         for i4 in range(len(ls)):
                             seedLocal = random.randint(0, 100000)
                             seedGlobal = random.randint(0, 100000)
-                            Asketch, _, t_S = sparse_stack(A, n, m, min( n, ls[i4] ), comm, side = 'left',
+                            Asketch, _, t_S = sparse_stack(A, m, n, ls[i4], comm, side = 'left',
                                                     zeta = s, seed = seedLocal, testing = False, timings = True)
                             if rank == 0:
                                 try:
@@ -358,9 +356,9 @@ for i1 in range(len(matsV)):
                                         "Leverage scores gap: ", levRand[i3, i4])
                                 print("\n Time to sketch ", t_S, " seconds\n")
                     if rank == 0:
-                        dataHereLev['s' + str(s)] = levRand.tolist()
-                        dataHereDil['s' + str(s)] = dilRand.tolist()
-                        dataHereTime['s' + str(s)] = timeRand.tolist()
+                        appendOrCreate(dataHereLev, 's' + str(s), levRand)
+                        appendOrCreate(dataHereDil, 's' + str(s), dilRand)
+                        appendOrCreate(dataHereTime, 's' + str(s), timeRand)
             if rank == 0:
                 dataDil['tests']['sparseStack'][mat_key][nBlocks] = dataHereDil
                 dataLev['tests']['sparseStack'][mat_key][nBlocks] = dataHereLev
@@ -393,7 +391,7 @@ for i1 in range(len(matsV)):
                     for i4 in range(len(ls)):
                         seedLocal = random.randint(0, 100000)
                         seedGlobal = random.randint(0, 100000)
-                        Asketch, _, t_G = gaussian_sketch_1d(A, min( n, ls[i4] ), comm, 
+                        Asketch, _, t_G = gaussian_sketch_1d(A, ls[i4], comm, 
                                                 side = 'left', seed = seedLocal, timings = True)
                         if rank == 0:
                             try:
@@ -416,14 +414,10 @@ for i1 in range(len(matsV)):
                                         "\n  Dilation: ", dilRand[i3, 0, i4], " | ", dilRand[i3, 1, i4],
                                     "Leverage scores gap: ", levRand[i3, i4])
                             print("\n Time to sketch ", t_G, " seconds\n")
-                    if rank == 0:
-                        dataHereLev = levRand.tolist()
-                        dataHereDil = dilRand.tolist()
-                        dataHereTime = timeRand.tolist()
             if rank == 0:
-                dataDil['tests']['gaussian'][mat_key][nBlocks] = dataHereDil
-                dataLev['tests']['gaussian'][mat_key][nBlocks] = dataHereLev
-                dataTime['tests']['gaussian'][mat_key][nBlocks] = dataHereTime
+                appendOrCreate(dataDil['tests']['gaussian'][mat_key], nBlocks, dilRand)
+                appendOrCreate(dataLev['tests']['gaussian'][mat_key], nBlocks, levRand)
+                appendOrCreate(dataTime['tests']['gaussian'][mat_key], nBlocks, timeRand)
                 saveFiles(dataDil, fNameDil)
                 saveFiles(dataLev, fNameLev)
                 saveFiles(dataTime, fNameTime)

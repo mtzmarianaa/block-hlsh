@@ -78,7 +78,7 @@ def gaussian_sketch_1d(A, l, comm, side="left", seed=257, timings = False):
     comm.Barrier()
     comm.Scatterv([flat_send, sendcounts, displs, MPI.DOUBLE], localA, root=0)
     np.random.seed(seed)
-    omega = 1/sqrt(cols)*np.random.normal(scale=1.0, size=(cols, l)) if rank == 0 else None
+    omega = 1/sqrt(l)*np.random.normal(scale=1.0, size=(cols, l)) if rank == 0 else None
     omega = comm.bcast(omega, root=0)
     local_result = localA @ omega
     gather_counts = np.full(size, block_rows * l, dtype=int)
@@ -130,7 +130,7 @@ def _gaussian_sketch_1d_vector(A, l, comm, side, seed, timings):
     comm.Scatterv([v, counts, displs, MPI.DOUBLE], local_v, root=0)
     if rank == 0:
         np.random.seed(seed)
-        omega = 1/sqrt(m)*np.random.normal(scale=1.0, size=(m, l))
+        omega = 1/sqrt(l)*np.random.normal(scale=1.0, size=(m, l))
     else:
         omega = None
     local_omega = np.empty((counts[rank], l), dtype=np.float64)

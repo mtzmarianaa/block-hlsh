@@ -45,7 +45,7 @@ nBlocks = 'p' + str(size)
 sketchings = ['bhlsh', 'bd-hrht', 'sparseStack', 'gaussian']
 # sketchings = ['gaussian']
 rotLevels = [0, 8, 16]
-nExp = 25
+nExp = 700
 
 # Target ranks as fractions of m: k = int(k_frac * n)
 k_fracs = [1, 1.05, 1.1, 1.5, 2, 3, 4, 5]
@@ -247,9 +247,9 @@ for i1 in range(len(matsA)):
                         for i4 in range(len(ls)):
                             seedLocal = random.randint(0, 100000)
                             seedGlobal = random.randint(0, 100000)
-                            Asketch, _, t_S = sparse_stack(A, m, n, min( n, ls[i4] ), comm, side = 'left',
+                            Asketch, _, t_S = sparse_stack(A, m, n, ls[i4], comm, side = 'left',
                                                     zeta = s, seed = seedLocal, testing = False, timings = True)
-                            bsketch, _, t_S_b = sparse_stack(b, m, 1, min( n, ls[i4] ), comm, side = 'left',
+                            bsketch, _, t_S_b = sparse_stack(b, m, 1, ls[i4], comm, side = 'left',
                                                     zeta = s, seed = seedLocal, testing = False, timings = True)
                             if rank == 0:
                                 t_S = t_S + t_S_b # Total time to sketch everything
