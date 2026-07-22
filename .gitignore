@@ -28,3 +28,6 @@ GTAGS
 *.yaml
 *.md
 *.js
+*.cmake
+*.a
+*.internal
