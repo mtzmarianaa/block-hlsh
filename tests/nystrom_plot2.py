@@ -1,7 +1,7 @@
 ### Plot results from Nystrom testing. Here we plot the errors in 2 and Frobenius norm
 ### against the rank k of the approximation. One line per number of processors, one plot per 
-### number of subsampling level (s). We just plot the zeroth rotation level (made for
-### block diagonal randomized Hadamard transform)
+### number of subsampling level (s). Made for the block diagonal randomized Hadamard
+### transform (bd-hrht runs of nystrom_test2.py)
 
 import os
 import sys
@@ -23,9 +23,9 @@ import numpy as np
 import matplotlib.pyplot as plt
 import json
 from src.block_hlsh.utils import wesAndersonColors
+from src.block_hlsh.hlsh import rkw_tag
 
 cWA = wesAndersonColors() # Wes Anderson color pallete
-colsRotLevs = [ cWA[0], cWA[2], cWA[4], cWA[6], cWA[10], cWA[11] ] # Warms for rotation levels
 colsProcs = [cWA[20], cWA[21], cWA[22], cWA[23], cWA[26], cWA[28], cWA[29]] # Cools For number of processors
 
 inName = "nystrom_mnist_13_bdhlsh_s"  # Name of the input file to read
@@ -35,7 +35,8 @@ titles = False
 
 ss = ['1', '2', '8']
 tests = ['1']
-rotLev = 0 # Rotation levels to consider
+key = 'bd-hrht' # Key nystrom_test2.py stores the bd-hrht runs under
+rkw_plot_factor = 4 # 1D-rkw runs of nystrom_test2.py to add: nRounds = rkw_plot_factor * r * log(r) (None to skip)
 
 pTest = ['8', '16', '32', '64']
 
@@ -56,8 +57,8 @@ if maxPlot == 'auto' or minPlot == 'auto':
                 p = 'p' + pTest[i1]
                 dataHereP = dataHere[p]
                 for i_s in range(len(ss)):
-                    dataAllR_all = np.array( [ dataHere[p][ 'rL' + str(rotL) ] for rotL in rotLevs ] )
-                    dataAllR = np.median(dataAllR_all, axis = 1)
+                    dataAllR_all = np.array( dataHere[p][key] )
+                    dataAllR = np.median(dataAllR_all, axis = 0)
                     maxPlot = 1.25*max( max(maxPlot, np.max(dataAllR)), np.max(svd_errors) )
                     print("maxPlot: ", maxPlot, " minPlot: ", minPlot, " p = ", p, " s = ", ss[i_s])
                     minPlot = 0.25*min( min(minPlot, np.min(dataAllR[dataAllR > 0]) ), np.min(svd_errors) )
@@ -81,7 +82,7 @@ for i_s in range(len(ss)):
             p = 'p' + pTest[i1]
             dataHereP = dataHere[p]
             s = ss[i_s]
-            dataAllR_all = np.array( dataHere[p][ 'rL' + str(rotLev) ] )
+            dataAllR_all = np.array( dataHere[p][key] )
             dataAllR = np.mean(dataAllR_all, axis = 0)
             dataAllR_std = np.std(dataAllR_all, axis = 0)
             # Plot for 2 norm error
@@ -99,6 +100,14 @@ for i_s in range(len(ss)):
                     label =  'p = ' + pTest[i1],
                     color = colsProcs[i1],
                     marker = '+' )
+            # 1D-rkw with the same p, dashed
+            if rkw_plot_factor is not None and rkw_tag(rkw_plot_factor) in dataHereP:
+                rkwAll = np.mean(np.array(dataHereP[rkw_tag(rkw_plot_factor)]), axis = 0)
+                for ax_here, iErr in [(ax_2, 0), (ax_fro, 1)]:
+                    rkwHere = rkwAll[iErr, 0, :]
+                    ax_here.plot( ranks[rkwHere > 0], rkwHere[rkwHere > 0],
+                                 label = 'Kac ' + str(rkw_plot_factor) + ' $r \\log r$, p = ' + pTest[i1],
+                                 color = colsProcs[i1], linestyle = '--', marker = '.' )
         # After looping through the number of processors set the rest of the figure values
         # For 2 norm
         ax_2.plot( ranks, svd_errors_spectral, color = 'black', marker = 'o', alpha = 0.5, linewidth = 1.5,

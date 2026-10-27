@@ -85,8 +85,6 @@ int main(int argc, char** argv) {
     const int m  = 1024;  // rows of A
     const int k  = 32;    // columns (rank)
     const int l  = 128;   // sketch rows  (must be divisible by size)
-    const int rot_levels[] = {0, 2, 4};
-    const int n_rot = 3;
 
     bool all_pass = true;
 
@@ -95,10 +93,10 @@ int main(int argc, char** argv) {
         std::printf("\n=== Test 1: local rand_hadamard norm preservation ===\n");
         std::vector<double> V = random_orth(m, k, 42);
 
-        for (int ri = 0; ri < n_rot; ri++) {
+        {
             std::vector<double> FV(m * k);
             std::memcpy(FV.data(), V.data(), m * k * sizeof(double));
-            rand_hadamard(FV.data(), m, k, 1234, rot_levels[ri]);
+            rand_hadamard(FV.data(), m, k, 1234);
 
             // ||FV||_F should equal ||V||_F = sqrt(k) because H is orthogonal
             const double nrm_V  = frobenius(V.data(),  m, k);
@@ -106,8 +104,8 @@ int main(int argc, char** argv) {
             const double rel_err = std::abs(nrm_FV - nrm_V) / nrm_V;
             const bool pass = rel_err < 1e-10;
             all_pass &= pass;
-            std::printf("  rot_level=%d  ||V||=%.6f  ||FV||=%.6f  rel_err=%.2e  %s\n",
-                        rot_levels[ri], nrm_V, nrm_FV, rel_err, pass ? "PASS" : "FAIL");
+            std::printf("  ||V||=%.6f  ||FV||=%.6f  rel_err=%.2e  %s\n",
+                        nrm_V, nrm_FV, rel_err, pass ? "PASS" : "FAIL");
         }
     }
     MPI_Barrier(MPI_COMM_WORLD);
@@ -115,23 +113,20 @@ int main(int argc, char** argv) {
     // ── Test 2: c_rand_hadamard norm (MPI) ───────────────────────────────────
     if (rank == 0) std::printf("\n=== Test 2: c_rand_hadamard Frobenius norm ===\n");
 
-    for (int ri = 0; ri < n_rot; ri++) {
+    {
         std::vector<double> V;
         if (rank == 0) V = random_orth(m, k, 99);
 
         auto FV = c_rand_hadamard(
             rank == 0 ? V.data() : nullptr,
-            m, k, MPI_COMM_WORLD, /*seed=*/166297, rot_levels[ri]);
+            m, k, MPI_COMM_WORLD, /*seed=*/166297);
 
         if (rank == 0) {
-            // FV is m/size x k.  For a column-block sum over p blocks:
-            // E[||FV||_F^2] = ||V||_F^2 = k  (each block contributes k/p in expectation)
-            // The actual norm depends on random cancellation; we just check it is
-            // in a reasonable range (within a factor of 3 of sqrt(k)).
+            // FV is m/size x k, the sum of the p orthogonal blocks
+            // D~_i H D_i V_i, so E[||FV||_F^2] = ||V||_F^2 = k (exact for p = 1).
             const double nrm_V  = frobenius(V.data(),  m, k);
             const double nrm_FV = frobenius(FV.data(), m / size, k);
-            std::printf("  rot_level=%d  ||V||_F=%.4f  ||F_c V||_F=%.4f\n",
-                        rot_levels[ri], nrm_V, nrm_FV);
+            std::printf("  ||V||_F=%.4f  ||F_c V||_F=%.4f\n", nrm_V, nrm_FV);
         }
     }
     MPI_Barrier(MPI_COMM_WORLD);
@@ -209,7 +204,7 @@ int main(int argc, char** argv) {
 
         // Apply local rand_hadamard
         std::vector<double> FV = V_spike;
-        rand_hadamard(FV.data(), m2, k2, 999, /*rot_level=*/4);
+        rand_hadamard(FV.data(), m2, k2, 999);
         double max_fn = 0.0, min_fn = 1e20;
         for (int i = 0; i < m2; i++) {
             double rn = 0.0;

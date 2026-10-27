@@ -25,6 +25,8 @@ import json
 from src.block_hlsh.hlsh import *
 from mpi4py import MPI
 from src.block_hlsh.hlsh import c_hrht
+from src.block_hlsh.hlsh import RKW_FACTORS, rkw_nRounds, rkw_tag
+from src.block_hlsh.cpp_interface import rkw_1d_cpp, c_hrht_cpp
 from src.block_hlsh.utils import blockPrint
 
 mainName = "SumSqrt_"
@@ -36,6 +38,7 @@ comm = MPI.COMM_WORLD
 rank = comm.Get_rank()
 size = comm.Get_size()
 r = m//size
+nRoundsList = rkw_nRounds(r) # 1D-rkw: nRounds = factor * r * log(r), same order as RKW_FACTORS
 ls = [450, 500, 550, 600, 650, 700]
 ss = [1, 2, 4, 6, 8, 10]
 nExp = 5 # Number experiments to do per random matrix, each time we generate a new random matrix (different seed)
@@ -52,6 +55,7 @@ comm.Barrier()
 if rank == 0:
     dataEmbeddingHere = {}
     times = np.zeros((len(ls), len(ss)))
+    timesRkw = np.zeros((len(ls), len(RKW_FACTORS), len(ss)))
 
 
 #####################################
@@ -71,8 +75,8 @@ for li in range(len(ls)):
         s = ss[si]
         for k in range(nExp):
             start = time.time()
-            Asketch = c_hrht(A = A, m = m, n = n, l = l, comm = comm, zeta = s,
-                            seedLocal = 166297 + si*(k+2) + 10*k + li, seedGlobal = 45 + si*li*k + 10*k + li, side = "left")
+            Asketch, _ = c_hrht_cpp(A, m, n, l, comm, zeta = s,
+                            seedLocal = 166297 + si*(k+2) + 10*k + li, seedGlobal = 45 + si*li*k + 10*k + li)
             end = time.time()
             if rank == 0:
                 times[li, si] += end - start
@@ -80,6 +84,22 @@ for li in range(len(ls)):
                 SSketchSave[k, si, :] = SSketch
     if rank == 0:
         dataEmbeddingHere["Sigma " + str(l)] = SSketchSave.tolist()
+    # Same with the 1D-rkw sketch, one entry per nRounds
+    for i_f in range(len(RKW_FACTORS)):
+        nRounds = nRoundsList[i_f]
+        if rank == 0:
+            SSketchSave = np.zeros((nExp, len(ss), n))
+        for si in range(len(ss)):
+            s = ss[si]
+            for k in range(nExp):
+                Asketch, t_rkw = rkw_1d_cpp(A, m, n, l, comm, nRounds, zeta = s,
+                                            seedLocal = 166297 + si*(k+2) + 10*k + li, seedGlobal = 45 + si*li*k + 10*k + li)
+                if rank == 0:
+                    timesRkw[li, i_f, si] += t_rkw
+                    _, SSketch, _ = svd(Asketch, full_matrices = False)
+                    SSketchSave[k, si, :] = SSketch
+        if rank == 0:
+            dataEmbeddingHere["Sigma " + str(l) + " " + rkw_tag(RKW_FACTORS[i_f])] = SSketchSave.tolist()
 
 #####################################
 #####################################
@@ -95,6 +115,8 @@ if rank == 0:
         f.close()
         if str(size) in dataEmbedding:
             del dataEmbedding[str(size)] # Delete the past experiment ran with this amount of procs
+        if dataEmbedding.setdefault("rkw_factors", RKW_FACTORS) != RKW_FACTORS:
+            raise ValueError("Saved 1D-rkw results use factors " + str(dataEmbedding["rkw_factors"]) + ", not " + str(RKW_FACTORS))
     else:
         # We have not run this experiment with this many processors
         dataEmbedding = {}
@@ -102,9 +124,12 @@ if rank == 0:
         dataEmbedding["ls"] = ls
         dataEmbedding["ss"] = ss
         dataEmbedding["nExp"] = nExp
+        dataEmbedding["rkw_factors"] = RKW_FACTORS # 1D-rkw nRounds = factor * r * log(r)
         _, SA, _ = svd(A, full_matrices = False)
         dataEmbeddingHere["SA"] = SA.tolist()  # The true singular values of A
     dataEmbeddingHere["times"] = (times/nExp).tolist() # Average run times
+    dataEmbeddingHere["rkw nRounds"] = nRoundsList # Same order as rkw_factors
+    dataEmbeddingHere["rkw times"] = (timesRkw/nExp).tolist() # Average 1D-rkw run times (ls x rkw_factors x ss)
     dataEmbedding[str(size)] = dataEmbeddingHere #Put
     with open(filePathOut, 'w') as f:
         json.dump(dataEmbedding, f, indent = 4)

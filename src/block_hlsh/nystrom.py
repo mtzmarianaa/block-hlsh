@@ -1,21 +1,20 @@
 # NYSTROM
 
-import os
-
 import numpy as np
-from numpy.linalg import eigh
+from numpy.linalg import LinAlgError
+from scipy.linalg import cholesky, solve_triangular, svd, eigh, eigvalsh
+from scipy.sparse.linalg import eigsh
 from mpi4py import MPI
-import math
-import time
-from math import sqrt
 try:
-    from .hlsh import bd_hrht, c_hrht
-    from .utils import deep_transpose
+    from .cpp_interface import bd_hrht_cpp, c_hrht_cpp, rkw_1d_cpp
     from .other_sketches import gaussian_sketch_1d, sparse_stack
 except ImportError:  # Support direct module execution during local debugging.
-    from hlsh import bd_hrht, c_hrht
-    from utils import deep_transpose
+    from cpp_interface import bd_hrht_cpp, c_hrht_cpp, rkw_1d_cpp
     from other_sketches import gaussian_sketch_1d, sparse_stack
+
+# Precision of the Nystrom computations after sketching (Cholesky, TSQR, SVD) and of the outputs:
+# np.float32 or np.float64. The sketching kernels always work in float64, their outputs are cast to DTYPE.
+DTYPE = np.float64
 
 # We allow parallelism in numpy operations
 from os import environ, cpu_count
@@ -32,7 +31,7 @@ def block_diag_matmul(A_diag0, A_diag1, B):
     result[A_diag0.shape[0]:] = A_diag1 @ B[A_diag0.shape[1]:]
     return result
 
-## tsqr implementation, 
+## tsqr implementation,
 def run_tsqr(A_local, comm):
     rank = comm.Get_rank()
     size = comm.Get_size()
@@ -42,7 +41,7 @@ def run_tsqr(A_local, comm):
     for i in range(k):
         # butterfly reduction
         partner = rank ^ (1 << i)
-        R_partner = comm.sendrecv(R_local, dest=partner) 
+        R_partner = comm.sendrecv(R_local, dest=partner)
         Q_partner = comm.sendrecv(Q_local, dest=partner)
         if rank < partner:
             R_stacked = np.vstack([R_local, R_partner])
@@ -53,265 +52,143 @@ def run_tsqr(A_local, comm):
             Q_local = block_diag_matmul(Q_local, Q_partner, Q_prime_local)
         else:
             Q_local = block_diag_matmul(Q_partner, Q_local, Q_prime_local)
-      
+
         comm.Barrier()
         # synchronize at the end of each level
 
     Q_global = Q_local
     R_global = R_local
-    return Q_global, R_global 
+    return Q_global, R_global
 
 
 
-def run_nystrom(A: np.array, l: int, k, s: int = 1, 
-                sketching: str = 'bhlsh', 
-                seedLocal: int = 166297, 
-                seedGlobal: int = 257, 
-                rotLevel: int = 5,
+#############################################
+###### ERRORS
+
+def singular_values(A):
+    ''' Singular values of the symmetric matrix A (its |eigenvalues|) in decreasing order, O(n^3) '''
+    return np.sort(np.abs(eigvalsh(A)))[::-1]
+
+def best_rank_k_errors(A_singular_values, ks):
+    ''' Relative errors ||A - A_k|| / ||A|| of the best rank k approximations A_k: [0] 2 norm, [1] Frobenius norm (2 x len(ks)) '''
+    sv = np.asarray(A_singular_values)
+    return np.array([[sv[k] / sv[0] for k in ks], [np.linalg.norm(sv[k:]) / np.linalg.norm(sv) for k in ks]])
+
+def nystrom_errors(A, U, lambdas, ks, A_singular_values):
+    '''
+    Relative errors ||A - U_k diag(lambdas_k) U_k^T|| / ||A|| for a symmetric A: [0] 2 norm, [1] Frobenius norm (2 x len(ks)).
+    Ranks k larger than the approximation get 0
+    '''
+    errors = np.zeros((2, len(ks)))
+    for i, k in enumerate(ks):
+        if k > len(lambdas):
+            continue
+        Difference = A - (U[:, :k] * lambdas[:k]) @ U[:, :k].T # symmetric, its 2 norm is its largest |eigenvalue|
+        errors[0, i] = np.abs(eigsh(Difference, k = 1, which = 'LM', return_eigenvectors = False)[0]) / A_singular_values[0]
+        errors[1, i] = np.linalg.norm(Difference) / np.linalg.norm(A_singular_values)
+    return errors
+
+
+
+def run_nystrom(A: np.array, l: int, k, s: int = 1,
+                sketching: str = 'bhlsh',
+                seedLocal: int = 166297,
+                seedGlobal: int = 257,
+                nRounds: int = None,
                 test_mode = False,
-                shift = 3*1e-11,
                 memorized_decompositions = None ):
     '''
-    Two sided randomized Nystrom approximation for symmetric positive definite matrices.
+    Two sided randomized Nystrom approximation A ~ U diag(lambdas) U^T for symmetric positive semidefinite matrices.
+    Stable version of Tropp, Yurtsever, Udell, Cevher (2017), Alg. 3, with the shift nu = sqrt(n) eps ||A||_F:
+        C = (A + nu I) Omega,  B = Omega^T C = L L^T,  Z = C L^{-T} = Q R (tsqr),  R = U_R Sigma V^T,
+        U = Q U_R,  lambdas = max(Sigma^2 - nu, 0)
+    so U diag(lambdas) U^T = C B^{-1} C^T - nu Q Q^T, and the rank k approximation keeps its k largest eigenvalues.
 
-    :param A: matrix to sketch
+    :param A: matrix to sketch (n x n, on rank 0)
     :param l: sketching dimension INT
     :param k: desired rank for the low rank approximation or LIST of ranks if test_mode activated
-    :param s: parameter for s-hashing INT
-    :param sketching: type of sketching matrix to use options: 'gaussian', 'bhlsh', 'ss'
-    :param seedLocal: local seed, specifically for the block hlsh sketching matrix
-    :param seedGlobal: global seed, specifically for the block hlsh sketching matrix
-    :param test_mode: if test mode activated try differen l, s, k, just one svd per s and l
+    :param s: number of nonzeros per column of the sparse sign matrix (zeta) INT
+    :param sketching: type of sketching matrix to use options: 'gaussian', 'bhlsh', 'rkw', 'bd-hrht', 'ss'
+    :param seedLocal: local seed, specifically for the block hlsh / 1D-rkw sketching matrix
+    :param seedGlobal: global seed, specifically for the block hlsh / 1D-rkw sketching matrix
+    :param nRounds: number of Kac rotations per block, required for sketching = 'rkw'
+    :param test_mode: if True return the relative errors in 2 and Frobenius norm for every rank in k
+    :param memorized_decompositions: dict, caches the singular values of A ("A_singular_values") between calls
+    :return: (U (n x k, on every rank), lambdas (k,)) or, in test mode, memorized_decompositions with
+        "A_rank_k_spectral_error", "A_rank_k_frobenius_error": ||A - U_k diag(lambdas_k) U_k^T|| / ||A||
+        "A_best_rank_k_spectral_error", "A_best_rank_k_frobenius_error": ||A - A_k|| / ||A||, A_k best rank k
     '''
     sketching = sketching.lower()
-    n = A.shape[0]
-    if memorized_decompositions is None:
-        memorized_decompositions = {}
-    A = np.ascontiguousarray( A + shift*np.eye(n, dtype = np.float64), dtype = np.float64 ) # Add a small shift to the diagonal to avoid numerical issues
-    # set up mpi
+    if sketching not in ("gaussian", "bhlsh", "rkw", "bd-hrht", 'ss'):
+        raise ValueError(f"Unknown sketching matrix type: {sketching}")
+    if sketching == 'rkw' and nRounds is None:
+        raise ValueError("sketching = 'rkw' needs nRounds")
+    if not test_mode and type(k) != int:
+        raise ValueError("You're not in testing mode, just one desired rank possible")
     comm = MPI.COMM_WORLD
     rank = comm.Get_rank()
     P = comm.Get_size()
-    p = int(math.sqrt(P))
-    if(not test_mode and type(k) != int):
-        raise ValueError("You're not in testing mode, just one desired rank possible")
+    n = A.shape[0]
 
-    if sketching == "gaussian":
-        grid_comm = comm
-        row_comm = comm
-        col_comm = comm
-        n_local = n // P
+    def sketch(X, m, side):
+        # side = 'right': X Omega with X (n x m) | side = 'left': Omega^T X with X (n x m). Same seeds -> same Omega
+        if sketching in ("bhlsh", "rkw", "bd-hrht"):
+            # C++ sketches, only from the left: Omega^T X (l x m). For side = 'right' X = A + nu I is symmetric, X Omega = (Omega^T X)^T
+            if sketching == "bhlsh":
+                Y, _ = c_hrht_cpp(X, n, m, l, comm, seedLocal = seedLocal, seedGlobal = seedGlobal, zeta = s)
+            elif sketching == "rkw":
+                Y, _ = rkw_1d_cpp(X, n, m, l, comm, nRounds, seedLocal = seedLocal, seedGlobal = seedGlobal, zeta = s)
+            else:
+                Y, _ = bd_hrht_cpp(X, n, m, l, comm, seedLocal = seedLocal, seedGlobal = seedGlobal, zeta = s)
+            return np.ascontiguousarray(Y.T) if side == 'right' and rank == 0 else Y
+        if sketching == "gaussian":
+            return gaussian_sketch_1d(X, l, comm, side = side, seed = seedGlobal)[0]
+        return sparse_stack(X, n, m, l, comm, side = side, seed = seedGlobal, zeta = s, testing = False)[0]
 
-    if sketching not in ("gaussian", "bhlsh", "bd-hrht", 'ss'):
-        raise ValueError(f"Unknown sketching matrix type: {sketching}")
-    
-    ## now we can start with the algorithm
-    start_time = time.time()
-    ## step 1: Compute C
-    if sketching == "bhlsh":
-        ### CHANGE HERE WITH OUR BLOCK HLSH CODE, side = 'right'
-        C = c_hrht(A, n, n, l, comm, s, seedLocal, seedGlobal, side = 'right', rotLevel = rotLevel)
-        # if rank == 0:
-        #     SA = np.linalg.svd(A, full_matrices = False, compute_uv = False)
-        #     SC = np.linalg.svd(C, full_matrices = False, compute_uv = False)
-        #     print( "Singular values of A: ", SA , "\n" )
-        #     print( "Singular values of C: ", SC )
-        C_j = np.zeros((n//P, l), dtype = 'float')
-        # print("After c_hrht C.shape: ", C.shape, " C_j shape: ", C_j.shape)
-        comm.Scatterv(C, C_j, root = 0)
-    elif sketching == 'bd-hrht':
-        C = bd_hrht(A, n, n, l, comm, s, seedLocal, seedGlobal, side = 'right', rotLevel = rotLevel)
-        C_j = np.zeros((n//P, l), dtype = 'float')
-        comm.Scatterv(C, C_j, root = 0)
-    elif sketching == 'gaussian': 
-        ### ELSE OMEGA IS A GAUSSIAN (KEEP THIS)
-        C_full, C_j = gaussian_sketch_1d(A, l, comm, side = 'right', seed = seedGlobal)
-        np.random.seed(seedGlobal)
-        omega = 1/sqrt(n)*np.random.normal(scale=1.0, size=(n, l))
-        C_full = A @ omega
-        C_j = C_full
+    ## step 1: shifted sketch C = (A + nu I) Omega (on rank 0), C_j is this rank's row block of C
+    nu = comm.bcast(np.sqrt(n) * np.finfo(DTYPE).eps * np.linalg.norm(A) if rank == 0 else None, root = 0)
+    A_nu = np.array(A, dtype = np.float64) # copy, A stays unshifted
+    A_nu[np.diag_indices(n)] += nu
+    C = sketch(A_nu, n, 'right')
+    del A_nu
+    C_j = np.zeros((n//P, l), dtype = np.float64)
+    comm.Scatterv(C, C_j, root = 0)
+    C_j = C_j.astype(DTYPE)
+    ## step 2: B = Omega^T C (l x l, on every rank)
+    B = comm.bcast(sketch(C, l, 'left'), root = 0).astype(DTYPE)
+    B = (B + B.T) / 2
+    ## step 3: Z = C L^{-T} with B = L L^T, so Z Z^T = C B^{-1} C^T
+    try:
+        L = cholesky(B, lower = True)
+        Z_j = solve_triangular(L, C_j.T, lower = True).T
+    except LinAlgError:
+        # B singular because Omega is rank deficient (e.g. c-hrht with n/P <= l): Z = C (B^+)^{1/2} with the eps-pseudoinverse
+        w, V = eigh(B)
+        keep = w > l * np.finfo(DTYPE).eps * w[-1]
+        Z_j = C_j @ (V[:, keep] / np.sqrt(w[keep]))
+    ## step 4: Z = Q R with tsqr (every rank gets all of Q), R = U_R Sigma V^T, U = Q U_R
+    Q, R = run_tsqr(Z_j, comm)
+    U_R, sigma, _ = svd(R, full_matrices = False)
+    U = Q.astype(DTYPE, copy = False) @ U_R # tsqr returns a float64 Q when P > 1
+    lambdas = np.maximum(sigma**2 - nu, 0.0) # remove the shift
+
+    if not test_mode:
         comm.Barrier()
-    else:
-        # Sketch is Sparse Stack
-        C_full, _ = sparse_stack(A, l, comm, side = 'right', seed = seedGlobal, testing = False)
-        C_j = np.zeros( (n//P, l), dtype = 'float')
-        comm.Scatterv(C_full, C_j, root = 0)
-    step_1_time = time.time()
-    ## step 2: compute B
-    if sketching == "bhlsh":
-        B = c_hrht(C, n, l, l, comm, s, seedLocal, seedGlobal, side = 'left', rotLevel = rotLevel, scattered = False)
-        # if rank == 0:
-        #     SB = np.linalg.svd(B, compute_uv = False)
-        #     print( "Singular values (", len(SB) ,") of B of shape : ", B.shape, " : ", SB )
-        B = comm.bcast(B, root = 0)
-    elif sketching == 'bd-hrht':
-        B = bd_hrht(C_j, n, l, l, comm, s, seedLocal, seedGlobal, side = 'left', rotLevel = rotLevel, scattered = True)
-        B = comm.bcast(B, root = 0)
-    elif sketching == 'gaussian':
-        ### ELSE OMEGA IS A GAUSSIAN 
-        # B_full, _ = gaussian_sketch_1d(C_full if rank == 0 else None, l, comm, side = 'left', seed = seedGlobal)
-        # B_full = B_full.T if rank == 0 else None
-        # comm.Barrier() 
-        # B = comm.bcast(B_full, root = 0)
-        # print(" Error in multiplication left: ", np.linalg.norm(B - omega.T@C_full, 'fro')/np.linalg.norm(omega.T@C_full, 'fro') )
-        B = omega.T @ C_full
-    else:
-        # Sketching is Sparse Stack
-        B = None
-        B, _ = sparse_stack(C_full, l, comm, side = 'left', seed = seedGlobal, testing = False)
-        B = comm.bcast(B, root = 0)
-    step_2_time = time.time()
-    
-    ####### AFTER THIS IT'S ALL THE SAME, KEEP
-    ## step 3: compute truncated rank-k eigen decomposition of B
-    k_max = k
-    if(type(k) != int):
-        k_max = l
-    eigenvalues, eigenvectors = eigh(B)
-    idx = eigenvalues.argsort()[::-1] # sort by largest eignevalue (eigh returns them in ascending order)
-    eigenvalues = eigenvalues[idx][:k_max]
-    eigenvectors = eigenvectors[:, idx][:, :k_max]
-    step_3_time = time.time()
-    ## step 4: compute B_k^*
-    B_k_pinv =  (eigenvectors * (1 / eigenvalues)) @ eigenvectors.T  # this is equivalent to: eigenvectors @ np.diag(1.0 / eigenvalues) @ eigenvectors.T
-    B_k_pinv = np.nan_to_num(B_k_pinv, nan=0.0, posinf=0.0, neginf=0.0) # replace NaN and inf values with 0
-    step_4_time = time.time()
-    ## step 5: compute the QR factorization of C. because its already distributed, we can immediately use tsqr.
-    Q, R = run_tsqr(C_j, comm) # we use the column communicator from before. this means that all processors in the whole grid will have Q and R at the end.
-    # print("Rank: ", rank, " C_j shape: ", C_j.shape, " Q shape: ", Q.shape, " R shape: ", R.shape)
-    step_5_time = time.time()
-    ## step 6: compute eigendecomposition
-    RBkR = R @ B_k_pinv @ R.T
-    lambdas_k, U_k = eigh(RBkR)
-    idx = lambdas_k.argsort()[::-1]
-    U_k = U_k[:, idx] # sort by largest eigenvalue (eigh returns them in ascending order)
-    lambdas_k = lambdas_k[idx] - shift # sort by largest eigenvalue (eigh returns them in ascending order)
-    lambdas_k[lambdas_k < 0.0] = 0.0
-    step_6_time = time.time()
-    ## step 7: compute U_hat_k
-    U_hat_k = Q @ U_k
-    step_7_time = time.time()
-    ## step 8: assemble the low rank approximation, we dont do it because it is very slow and we dont need to assemble the matrix here
-    #  A_Nyst_k = (U_hat_k * lambdas_k) @ U_hat_k.T 
-    end_time = time.time()
-    
-    if(not test_mode):
-        comm.Barrier() 
-        return U_hat_k[:, 0:k], lambdas_k[0:k] # Just return the unassembled low rank decomposition
-    # else: 
-    #     memorized_decompositions = {} # Initialize dictionary to save results
+        return U[:, :k], lambdas[:k] # Just return the unassembled low rank decomposition
 
-    ## calcuate the error and norms, here we dont apply a threadlimit, because otherwise svd will take forever on large matrices (thats the whole point of the project)
+    ## test mode: true relative errors ||A - A_nyst||/||A|| in 2 and Frobenius norm, on rank 0
+    if memorized_decompositions is None:
+        memorized_decompositions = {}
     if rank == 0:
-        if test_mode:
-            if(type(k) == int ):
-                k = [k] # We only want to test one rank but we need an iterable data type here
-            # Otherwise we have a list of ranks to try out
-            # Try with jax because it's faster
-            try:
-                from jax.numpy.linalg import svd
-            except ImportError:
-                print("jax is not available, falling back to numpy svd")
-                from numpy.linalg import svd
-            ## we do it like this so we dont have to call svd multiple times (if we used the helper functions above)
-            # we save decompositions temporarily, so we dont have to recompute, because svd on big matrices takes a very long time
-            # care has to be taken, we only shuffle at the beginning, so we are sure that we actually have the correct data here
-            # this allows us to try more values of l, and different sketching matrices and only compute one svd afterwards
-            try:
-                print("memorized decompositions for deterministic errors known")
-                A_U, A_singular_values, A_Vh = memorized_decompositions["A_decomposition"]
-                A_nuclear_norm = memorized_decompositions["A_nuclear_norm"]
-                A_spectral_norm = memorized_decompositions["A_spectral_norm"]
-            except KeyError:
-                A_U, A_singular_values, A_Vh = svd(A, full_matrices=False, compute_uv=True, hermitian=False) # svd not saved, compute it
-                A_singular_values = A_singular_values - shift
-                A_nuclear_norm = np.sum(A_singular_values)
-                A_spectral_norm = np.max(A_singular_values)
-                memorized_decompositions["A_decomposition"] = (A_U, A_singular_values, A_Vh) # Saved
-                memorized_decompositions["A_nuclear_norm"] = A_nuclear_norm
-                memorized_decompositions["A_spectral_norm"] = A_spectral_norm
+        if "A_singular_values" not in memorized_decompositions:
+            memorized_decompositions["A_singular_values"] = singular_values(A) # cached since this is O(n^3)
+        A_sv = memorized_decompositions["A_singular_values"]
+        ks = [k] if type(k) == int else list(k)
+        errors = nystrom_errors(A, U, lambdas, ks, A_sv)
+        best = best_rank_k_errors(A_sv, ks)
+        print("Nystrom ranks ", ks, ": errors (2, Frobenius) = ", errors, " | best = ", best)
+        memorized_decompositions.update({"A_rank_k_spectral_error": errors[0], "A_rank_k_frobenius_error": errors[1],
+                                         "A_best_rank_k_spectral_error": best[0], "A_best_rank_k_frobenius_error": best[1]})
 
-            # ITERATE through the possible ranks we want to compute
-            memorized_decompositions["A_best_rank_k_nuclear_error"] = np.zeros((len(k), ))
-            memorized_decompositions["A_best_rank_k_spectral_error"] = np.zeros((len(k), ))
-            memorized_decompositions["A_rank_k_nuclear_error"] = np.zeros((len(k), ))
-            memorized_decompositions["A_rank_k_spectral_error"] = np.zeros((len(k), ))
-            for i in range(len(k)):
-                ki = k[i] # Desired rank
-                if( ki <= U_hat_k.shape[1] ):
-                    # print(lambdas_k[0:ki])
-                    # print(A_singular_values[0:len(lambdas_k)])
-                    # A_Nyst_k = (U_hat_k[:, 0:ki] * (lambdas_k[0:ki] + shift)) @ (U_hat_k[:, 0:ki]).T # Rank ki approximation via Nystrom
-                    # Difference_singular_values_svd = svd((A - A_Nyst_k), full_matrices=False, compute_uv=False, hermitian=False) # Error from Nystrom
-                    lambdas_full = np.zeros((n,), dtype = np.float64)
-                    lambdas_full[:ki] = lambdas_k[0:ki]
-                    Difference_singular_values_svd = np.sort( np.abs( lambdas_full - A_singular_values ) )[::-1] # Error from Nystrom
-                    # print("Difference singular values: ", Difference_singular_values_svd)
-                    memorized_decompositions["A_best_rank_k_nuclear_error"][i] = sqrt( np.sum( A_singular_values[(ki+2):]**2 )) / A_nuclear_norm
-                    memorized_decompositions["A_best_rank_k_spectral_error"][i] = A_singular_values[ki] / A_spectral_norm
-                    memorized_decompositions["A_rank_k_nuclear_error"][i] = sqrt( np.sum( Difference_singular_values_svd**2 ) ) / A_nuclear_norm 
-                    memorized_decompositions["A_rank_k_spectral_error"][i] = Difference_singular_values_svd[0] / A_spectral_norm
-                    print("Nystrom error 2 norm for rank ", ki, " = ", memorized_decompositions["A_rank_k_spectral_error"][i],
-                        " and spectral norm = ", memorized_decompositions["A_rank_k_nuclear_error"][i], 
-                        " | best error 2 norm = ", memorized_decompositions["A_best_rank_k_spectral_error"][i],
-                        " and best nuclear norm = ", memorized_decompositions["A_best_rank_k_nuclear_error"][i] )
-        # print("\n\nOverall time: " , end_time - start_time, "   | Time sketch C ", step_1_time - start_time, "   | Time sketch B ", step_2_time - step_1_time, 
-        #         "   | Time eigenvalues ", step_3_time - step_2_time, "   | Time inverse diagonal ", step_4_time - step_3_time, 
-        #         "   | Time tsqr ", step_5_time - step_4_time, " | Time eigendecomposition ", step_6_time - step_5_time,
-        #         "   | Time matrix multiply for U_hat ", step_7_time - step_6_time, "\n\n\n")
-    
     comm.Barrier() ## we wait at the end of the function
     return memorized_decompositions
-
-
-
-
-
-    #     # Nystrom via cholsky if possible
-    # S = None
-    # U_hat = None
-    # U = None
-    # Q = None
-    # Z = None
-    # lambdas = None
-    # flag_chol = True
-
-    # if rank == 0:
-    #     k_max = min(k_max, l) # we cannot compute more than l eigenvalues
-
-    #     try: 
-    #         L = np.linalg.cholesky(B)
-    #         Z = np.linalg.solve_triangular(L, C.T, lower = True).T
-    #         step_3_time = time.time()
-    #     except:
-    #         lambdas, U = np.linalg.eigh(B)
-    #         lambdas = lambdas - shift
-    #         lambdas[lambdas < 0] = 0.0
-    #         step_3_time = time.time()
-    #         flag_chol = False
-    
-    # if flag_chol:
-    #     Z_j = np.zeros((n//P, l), dtype = np.float64) # we will receive the rows of Z
-    #     step_4_time = time.time()
-    #     comm.Scatterv(Z, Z_j, root = 0)
-    #     Q, R = run_tsqr(Z_j, comm)
-    #     if rank == 0:
-    #         U, s, _ = svd(R, full_matrices=False, compute_uv=True)
-    #         step_5_time = time.time()
-    #         S = s[0:k_max]**2
-    #         S = S - shift
-    #         S[S < 0] = 0.0 # we set negative eigenvalues to 0
-    #         U_hat = Q@U[:, 0:k_max]
-    #         step_6_time = time.time()
-    # else:
-    #     C_j = np.zeros((n//P, l), dtype = np.float64)
-    #     comm.Scatterv(C, C_j, root = 0)
-    #     step_4_time = time.time()
-    #     Q, R = run_tsqr(C_j, comm)
-    #     step_5_time = time.time()
-    #     if rank == 0:
-    #         S = lambdas[:k_max]
-    #         U_hat = Q@U[:, :k_max]
-    #         step_6_time = time.time()
-
-    # end_time = time.time()

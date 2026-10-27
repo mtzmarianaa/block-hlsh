@@ -1,15 +1,9 @@
 # /* 
-# Plotting the leverage scores gaps of U and \Psi_{k}*U, where 
-# U is an mxn tall skinny orthonormal matrix and \Psi_{k} is:
-#          \Psi_{0} = H[ D1  D2      Dp ]
-#          \Psi_{1} = H[ D1  D2      Dp ] G*R
-#          \Psi_{2} = H[ R11*D1  R12*D2      R1p*Dp ] G*R
-#          \Psi_{3} = H[ G1*R11*D1  G2*R12*D2      Gp*R1p*Dp ] G*R
-#          \Psi_{4} = H[ R21*G1*R11*D1  R22*G2*R12*D2      R2p*Gp*R1p*Dp ] G*R
-#          \Psi_{5} = H[ G3*R21*G1*R11*D1  G3*R22*G2*R12*D2      G3*R2p*Gp*R1p*Dp ] G*R
+# Plotting the run times of computing \Psi*U, where
+# U is an mxn tall skinny orthonormal matrix and
+#          \Psi = [ D~1 H D1  D~2 H D2  ...  D~p H Dp ] (c_randHadamard, each block orthogonal)
 # 
-# Data was created using singularValues_lsh_test.py
-# The color pallete for rotation levels is blue/purple, the one for number of processors is pink/purple
+# Data was created using sketchTimes_lsh_test.py
 # */
 
 import os
@@ -31,8 +25,9 @@ import matplotlib.pyplot as plt
 import json
 import re
 from src.block_hlsh.utils import wesAndersonColors
+from src.block_hlsh.hlsh import rkw_tag
 
-fName = './data/rotLevel/lshTimes_16_10.json' # Where to save the results in json format
+fName = './data/rotLevel/lshTimes_16_7.json' # Where to save the results in json format
 pathPlots = "/Users/mmartine/Library/Mobile Documents/com~apple~CloudDocs/Documents/"
 pathPlots += "Documents-MarianasMacBookPro/EPFL/Block HRHT/Figures/Paper_extended/"
 
@@ -44,39 +39,32 @@ f.close()
 m = data.pop('m')
 n = data.pop('n')
 tests = data.pop('tests') 
-rotLevs = data.pop('rotLevs') # integers
-namesRotLevs = ['$\Psi_{' + str(r) + '}$' for r in rotLevs] # names of the rotation levels
+# Transforms to plot: c_randHadamard (D~ H D blocks) and the 1D Kac walk for every saved nRounds
+keys = ['DHD']
+labels = ['$\\Psi$']
+if 'rkw_factors' in data:
+    keys += [rkw_tag(f) for f in data['rkw_factors']]
+    labels += ['Kac ' + str(f) + ' $r \\log r$' for f in data['rkw_factors']]
 # We're just left with the subdictionaries of the matrices
-listMat = list(data.keys())
+listMat = [k for k, v in data.items() if isinstance(v, dict)]
 nMats = len(listMat)
 cWA = wesAndersonColors() # Wes Anderson color pallete
-colsRotLevs = [ cWA[0], cWA[2], cWA[4], cWA[6], cWA[10], cWA[11] ] # Warms
-ps = list(data[listMat[0]].keys())[1:-1]
-ps_n = [ int(re.sub('p', '', p)) for p in ps] # Integer form
+cols = [cWA[0]] + list(plt.cm.Purples(np.linspace(0.45, 0.95, len(keys) - 1)))
 
-# Scatter all matrices, one plot per rotation level
-
-timesTot = np.zeros((len(rotLevs), len(ps_n)))
-
-for i in range(nMats):
-    dataHere = data[listMat[i]]
-    desc = dataHere.pop('description')  # Description of what this matrix is
-    timesHere = np.empty((len(rotLevs), len(ps_n)))
-    for j in range(len(ps_n)):
-        pj = ps[j]
-        A = np.reshape( np.array( [ dataHere[pj][rl] for rl in list(dataHere[pj].keys()) ] ), (len(ps_n), -1) )
-        levtimesHere = np.mean(A, axis = 1) # Average run times for different roation levels given this number of procs
-        timesHere[:, j] = levtimesHere
-    # Mean over all matrices
-    timesTot += timesHere
-
-timesTot /= nMats  # Average over all matrices
+plt.figure()
+for j, key in enumerate(keys):
+    # Number of processors with timings of this transform in every matrix
+    ps = sorted(set.intersection(*[ set(p for p in data[mat] if p != 'description' and key in data[mat][p]) for mat in listMat ]),
+                key = lambda p: int(p[1:]))
+    if len(ps) == 0:
+        continue
+    ps_n = [ int(re.sub('p', '', p)) for p in ps] # Integer form
+    # Average run time over the experiments and over all matrices
+    timesTot = np.mean([ [ np.mean( np.array(data[mat][p][key]) ) for p in ps ] for mat in listMat ], axis = 0)
+    plt.plot(ps_n, timesTot, color=cols[j], label=labels[j], marker = 'o', markersize = 5, linewidth = 1.2, alpha = 0.8)
 
 # Plot
 
-plt.figure()
-for k in range(len(rotLevs)):
-    plt.plot(ps_n, timesTot[k, :], color=colsRotLevs[k], label=namesRotLevs[k], marker = 'o', markersize = 5, linewidth = 1.2, alpha = 0.8)
 plt.xlabel('Number of processors')
 plt.ylabel('Average run time (s)')
 plt.yscale('log')

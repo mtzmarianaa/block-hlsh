@@ -19,7 +19,8 @@ sys.path.append(SOURCE_PATH)
 sys.path.append(SCRIPTS_PATH)
 
 import numpy as np
-from numpy.linalg import svd, norm, lstsq
+from numpy.linalg import svd, norm
+from scipy.linalg import lstsq as sp_lstsq
 from tests.createTestMatrices import *
 import json
 from mpi4py import MPI
@@ -30,6 +31,8 @@ from src.block_hlsh.cpp_interface import bd_hrht_cpp as bd_hrht
 # from src.block_hlsh.hlsh import c_hrht
 # from src.block_hlsh.hlsh import bd_hrht
 from src.block_hlsh.cpp_interface import c_rand_hadamard_cpp as c_rand_hadamard
+from src.block_hlsh.cpp_interface import rkw_1d_cpp as rkw_1d
+from src.block_hlsh.hlsh import RKW_FACTORS, rkw_nRounds, rkw_tag
 from tests.createTestMatrices import createTestMatrix, createRightHandSide
 import time
 
@@ -42,24 +45,39 @@ rank = comm.Get_rank()
 size = comm.Get_size()
 nBlocks = 'p' + str(size)
 
-sketchings = ['bhlsh', 'bd-hrht', 'sparseStack', 'gaussian']
+sketchings = ['bhlsh', 'rkw', 'bd-hrht', 'sparseStack', 'gaussian']
+# 1D-rkw: nRounds = factor * r * log(r) for factor in rkw_factors, r = m / size (left sketch)
+rkw_factors = [1] # Subset of RKW_FACTORS
 # sketchings = ['gaussian']
-rotLevels = [0, 8, 16]
-nExp = 700
+nExp = 20
 
 # Target ranks as fractions of m: k = int(k_frac * n)
-k_fracs = [1, 1.05, 1.1, 1.5, 2, 3, 4, 5]
+# k_fracs = [1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3]
+# k_fracs = [1.01, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2]
+k_fracs = np.linspace(1, 1.35, 50).tolist()
 
 # Sparsity values for sparse sign sketching matrix (non-zeros per column)
 # s_values = [1, 2, 4]
-s_values = [1, 2, 4]
+s_values = [3, 4]
 
-# A matrices
-matsA = [0, 1, 2, 3, 8]
-rhs = [0, 1, 2, 1, 1]
+# A matrices and rhs:  
+#  - Gaussian + orthogonal residual
+#  - V15 (repeated rows of identity) + orthogonal residual
+#  - V15 (repeated rows of identity) + e_6, orthogonal to range(V15) (x_exact = 0)
+#  - V0 (identity) + orthogonal residual
+matsA = [17, 1, 1, 0]
+rhs = [-1, -1, 3, -2] # -1 is for create_rhs_resOrth
+
+# Saved errors have shape (nExp, 2, len(ls)):
+#  [:, 0, :] residual ratio norm(A @ x_sketch - b)/norm(A @ x_exact - b) (2 = Frobenius norm, b has one column)
+#  [:, 1, :] solution error norm(x_sketch - x_exact) (norm(x_exact) is saved in data['x_norm'][mat_key])
 
 # Sizes for V 
-sizesA = [ [2**14, 2**10] ]
+sizesA = [ [2**17, 2**9] ]
+
+def solveLS(Asketch, bsketch):
+    # QR with column pivoting (LAPACK gelsy): same solution as the SVD based solver, 1-3x faster
+    return sp_lstsq(Asketch, bsketch, lapack_driver = 'gelsy', check_finite = False)[0]
 
 def saveFiles(data, fName):
     # Save the json file
@@ -88,11 +106,19 @@ if rank == 0:
         data['tests']['gaussian'] = {}
         data['tests']['sparseStack'] = {}
         data['tests']['bd-hrht'] = {}
+    # Optimal residual norm(A @ x_exact - b) per test matrix, shared by all sketches and processor counts
+    data.setdefault('res_opt', {})
+    # Norm of the least squares solution norm(x_exact) per test matrix (to get relative solution errors)
+    data.setdefault('x_norm', {})
+    # 1D-rkw entries (also added to files written before 1D-rkw existed)
+    data['tests'].setdefault('rkw', {})
+    if data.setdefault('rkw_factors', rkw_factors) != rkw_factors:
+        raise ValueError("Saved 1D-rkw results use factors " + str(data['rkw_factors']) + ", not " + str(rkw_factors))
 
 
 ####################################################
 ####################################################
-### V MATRICES (semi-orthogonal test matrices)
+### START THE TESTS
 
 flag = True
 flagExcept = False
@@ -103,27 +129,24 @@ for i1 in range(len(matsA)):
         A = np.zeros((1,1), dtype = np.float64)
         AT = np.zeros((1,1), dtype = np.float64)
         b = np.zeros((m,1), dtype = np.float64)
-        mat_key = 'V' + str(matsA[i1]) + 'm' + str(m) + 'n' + str(n)
         if rank == 0:
             print("\n\n\nTesting V matrix V" + str(matsA[i1]) + " of size " + str(sizesA[i2]) + "\n")
             try:
-                if i1 == 4:
-                    A, _ = createTestMatrix(m=m, n=n, test=matsA[i1], mode='')
-                else:
+                # The rhs is part of the key: the same A is tested with different b
+                if i1 > 0:
+                    mat_key = 'V' + str(matsA[i1]) + 'm' + str(m) + 'n' + str(n) + 'b' + str(rhs[i1])
                     A, _ = createTestMatrix(m=m, n=n, test=matsA[i1], mode='orth')
-                b, _ = createRightHandSide(m = m, test = rhs[i1])
+                else:
+                    mat_key = 'A' + str(matsA[i1]) + 'm' + str(m) + 'n' + str(n) + 'b' + str(rhs[i1])
+                    A, _ = createTestMatrix(m=m, n=n, test=matsA[i1], mode='')
+                b, x_exact, res_opt = createRightHandSide(m = m, test = rhs[i1], n = n, A = A)
                 m, n = A.shape
+                # The rhs generator knows the optimal residual exactly; reuse the saved one if this matrix was already run
+                res_opt = data['res_opt'].setdefault(mat_key, res_opt)
+                data['x_norm'][mat_key] = float(norm(x_exact))
+                print("Size of A: ", A.shape, " size of b: ", b.shape, " optimal residual: ", res_opt)
             except Exception as e:
                 print("Error creating V" + str(matsA[i1]) + ": " + str(e) + "\n")
-                flagExcept = True
-            try:
-                print("Size of A: ", A.shape, " size of b: ", b.shape)
-                # Solve the linear system
-                x_star = lstsq(A, b)[0]
-                res_opt2 = norm(A @ x_star - b) # 2 norm of optimum residual
-                res_optfro = norm(A @ x_star - b, 'fro') # frobenius norm of optimum residual
-            except Exception as e:
-                print("Error solving" + str(matsA[i1]) + ": " + str(e) + "\n")
                 flagExcept = True
             if not flagExcept:
                 A = np.nan_to_num(A)
@@ -146,18 +169,17 @@ for i1 in range(len(matsA)):
                 dataHere = data['tests']['bhlsh'][mat_key][nBlocks]
             flag = comm.bcast(flag, root=0)
             if flag:
-                for _rotS in [(rl, sv) for rl in rotLevels for sv in s_values]:
-                    rotLevel, s = _rotS
+                for s in s_values:
                     if rank == 0:
                         errs_SketchSolve = np.zeros((nExp, 2, len(ls)))
-                        if 'rL' + str(rotLevel) + '_s' + str(s) not in dataHere:
-                            dataHere['rL' + str(rotLevel) + '_s' + str(s)] = {}
+                        if 's' + str(s) not in dataHere:
+                            dataHere['s' + str(s)] = {}
                     for i3 in range(nExp):
                         for i4 in range(len(ls)):
                             seedLocal = random.randint(0, 100000)
                             seedGlobal = random.randint(0, 100000)
-                            Asketch, t_c_hrht = c_hrht(A, m, n, ls[i4], comm, seedLocal=seedLocal, seedGlobal=seedGlobal, rotLevel=rotLevel, zeta=s)
-                            bsketch, t_c_hrht_b = c_hrht(b, m, 1, ls[i4], comm, seedLocal=seedLocal, seedGlobal=seedGlobal, rotLevel=rotLevel, zeta=s)
+                            Asketch, t_c_hrht = c_hrht(A, m, n, ls[i4], comm, seedLocal=seedLocal, seedGlobal=seedGlobal, zeta=s)
+                            bsketch, t_c_hrht_b = c_hrht(b, m, 1, ls[i4], comm, seedLocal=seedLocal, seedGlobal=seedGlobal, zeta=s)
                             if rank == 0:
                                 print("Size of Asketch: ", Asketch.shape, " size of bsketch: ", bsketch.shape)
                                 t_c_hrht = t_c_hrht + t_c_hrht_b # Total time to sketch everything
@@ -165,23 +187,62 @@ for i1 in range(len(matsA)):
                                     if not np.all(np.isfinite(Asketch)):
                                         raise np.linalg.LinAlgError('non-finite values in Asketch')
                                     # Solve the sketched system
-                                    x_star_sketch = lstsq(Asketch, bsketch)[0]
+                                    x_star_sketch = solveLS(Asketch, bsketch)
                                     print("Size of x_star_sketch: ", x_star_sketch.shape)
-                                    errs_SketchSolve[i3, 0, i4] = norm(A @ x_star_sketch - b, 2)/res_opt2
-                                    errs_SketchSolve[i3, 1, i4] = norm(A @ x_star_sketch - b, 'fro')/res_optfro
+                                    errs_SketchSolve[i3, 0, i4] = norm(A @ x_star_sketch - b)/res_opt
+                                    errs_SketchSolve[i3, 1, i4] = norm(x_star_sketch - x_exact)
                                 except np.linalg.LinAlgError:
-                                    errs_SketchSolve[i3, 0, i4] = np.nan
-                                    errs_SketchSolve[i3, 1, i4] = np.nan
+                                    errs_SketchSolve[i3, :, i4] = np.nan
                                     print('Problems with sketch, least squares errror set to NaN')
-                                print("RotLevel: ", str(rotLevel), 
-                                      " s: ", s,
+                                print("s: ", s,
                                       " l: ", ls[i4],
-                                        "\n  Error ratio 2 norm: ", errs_SketchSolve[i3, 0, i4], "\n Error ratio fro norm", errs_SketchSolve[i3, 1, i4], "\n")
+                                        "\n  Residual ratio: ", errs_SketchSolve[i3, 0, i4], "\n  Solution error: ", errs_SketchSolve[i3, 1, i4], "\n")
                                 print("\n Time to sketch ", t_c_hrht, " seconds\n")
                     if rank == 0:
-                        dataHere['rL' + str(rotLevel) + '_s' + str(s)] = errs_SketchSolve.tolist()
+                        dataHere['s' + str(s)] = errs_SketchSolve.tolist()
             if rank == 0:
                 data['tests']['bhlsh'][mat_key][nBlocks] = dataHere
+                saveFiles(data, fName)
+                print("Saved intermediate results\n")
+        if 'rkw' in sketchings:
+            nRoundsList = rkw_nRounds(m // size, factors = rkw_factors) # Same order as rkw_factors
+            if rank == 0:
+                print(" \n\n       1D-RKW, nRounds = " + str(nRoundsList) + " \n\n ")
+                dataHere = data['tests']['rkw'].setdefault(mat_key, {}).setdefault(nBlocks, {})
+                dataHere['nRounds'] = nRoundsList
+            flag = comm.bcast(flag, root=0)
+            if flag:
+                for i_f in range(len(rkw_factors)):
+                    nRounds = nRoundsList[i_f]
+                    for s in s_values:
+                        if rank == 0:
+                            errs_SketchSolve = np.zeros((nExp, 2, len(ls)))
+                        for i3 in range(nExp):
+                            for i4 in range(len(ls)):
+                                seedLocal = random.randint(0, 100000)
+                                seedGlobal = random.randint(0, 100000)
+                                # Same seeds and nRounds for A and b, so both are sketched with the same Omega
+                                Asketch, t_rkw = rkw_1d(A, m, n, ls[i4], comm, nRounds, seedLocal=seedLocal, seedGlobal=seedGlobal, zeta=s)
+                                bsketch, t_rkw_b = rkw_1d(b, m, 1, ls[i4], comm, nRounds, seedLocal=seedLocal, seedGlobal=seedGlobal, zeta=s)
+                                if rank == 0:
+                                    t_rkw = t_rkw + t_rkw_b # Total time to sketch everything
+                                    try:
+                                        if not np.all(np.isfinite(Asketch)):
+                                            raise np.linalg.LinAlgError('non-finite values in Asketch')
+                                        # Solve the sketched system
+                                        x_star_sketch = solveLS(Asketch, bsketch)
+                                        errs_SketchSolve[i3, 0, i4] = norm(A @ x_star_sketch - b)/res_opt
+                                        errs_SketchSolve[i3, 1, i4] = norm(x_star_sketch - x_exact)
+                                    except np.linalg.LinAlgError:
+                                        errs_SketchSolve[i3, :, i4] = np.nan
+                                        print('Problems with sketch, least squares errror set to NaN')
+                                    print("nRounds: ", nRounds, " s: ", s,
+                                          " l: ", ls[i4],
+                                            "\n  Residual ratio: ", errs_SketchSolve[i3, 0, i4], "\n  Solution error: ", errs_SketchSolve[i3, 1, i4], "\n")
+                                    print("\n Time to sketch ", t_rkw, " seconds\n")
+                        if rank == 0:
+                            dataHere[rkw_tag(rkw_factors[i_f]) + '_s' + str(s)] = errs_SketchSolve.tolist()
+            if rank == 0:
                 saveFiles(data, fName)
                 print("Saved intermediate results\n")
         if 'bd-hrht' in sketchings:
@@ -211,16 +272,15 @@ for i1 in range(len(matsA)):
                                     if not np.all(np.isfinite(Asketch)):
                                         raise np.linalg.LinAlgError('non-finite values in Asketch')
                                     # Solve the sketched system
-                                    x_star_sketch = lstsq(Asketch, bsketch)[0]
-                                    errs_SketchSolve[i3, 0, i4] = norm(A @ x_star_sketch - b, 2)/res_opt2
-                                    errs_SketchSolve[i3, 1, i4] = norm(A @ x_star_sketch - b, 'fro')/res_optfro
+                                    x_star_sketch = solveLS(Asketch, bsketch)
+                                    errs_SketchSolve[i3, 0, i4] = norm(A @ x_star_sketch - b)/res_opt
+                                    errs_SketchSolve[i3, 1, i4] = norm(x_star_sketch - x_exact)
                                 except np.linalg.LinAlgError:
-                                    errs_SketchSolve[i3, 0, i4] = np.nan
-                                    errs_SketchSolve[i3, 1, i4] = np.nan
+                                    errs_SketchSolve[i3, :, i4] = np.nan
                                     print('Problems with sketch, least squares errror set to NaN')
                                 print(" s: ", s,
                                       " l: ", ls[i4],
-                                        "\n  Error ratio 2 norm: ", errs_SketchSolve[i3, 0, i4], "\n Error ratio fro norm", errs_SketchSolve[i3, 1, i4], "\n")
+                                        "\n  Residual ratio: ", errs_SketchSolve[i3, 0, i4], "\n  Solution error: ", errs_SketchSolve[i3, 1, i4], "\n")
                                 print("\n Time to sketch ", t_BD, " seconds\n")
                     if rank == 0:
                         dataHere['s' + str(s)] = errs_SketchSolve.tolist()
@@ -257,16 +317,15 @@ for i1 in range(len(matsA)):
                                     if not np.all(np.isfinite(Asketch)):
                                         raise np.linalg.LinAlgError('non-finite values in Asketch')
                                     # Solve the sketched system
-                                    x_star_sketch = lstsq(Asketch, bsketch)[0]
-                                    errs_SketchSolve[i3, 0, i4] = norm(A @ x_star_sketch - b, 2)/res_opt2
-                                    errs_SketchSolve[i3, 1, i4] = norm(A @ x_star_sketch - b, 'fro')/res_optfro
+                                    x_star_sketch = solveLS(Asketch, bsketch)
+                                    errs_SketchSolve[i3, 0, i4] = norm(A @ x_star_sketch - b)/res_opt
+                                    errs_SketchSolve[i3, 1, i4] = norm(x_star_sketch - x_exact)
                                 except np.linalg.LinAlgError:
-                                    errs_SketchSolve[i3, 0, i4] = np.nan
-                                    errs_SketchSolve[i3, 1, i4] = np.nan
+                                    errs_SketchSolve[i3, :, i4] = np.nan
                                     print('Problems with sketch, least squares errror set to NaN')
                                 print(" s: ", s,
                                       " l: ", ls[i4],
-                                        "\n  Error ratio 2 norm: ", errs_SketchSolve[i3, 0, i4], "\n Error ratio fro norm", errs_SketchSolve[i3, 1, i4], "\n")
+                                        "\n  Residual ratio: ", errs_SketchSolve[i3, 0, i4], "\n  Solution error: ", errs_SketchSolve[i3, 1, i4], "\n")
                                 print("\n Time to sketch ", t_S, " seconds\n")
                     if rank == 0:
                         dataHere['s' + str(s)] = errs_SketchSolve.tolist()
@@ -302,15 +361,14 @@ for i1 in range(len(matsA)):
                                 if not np.all(np.isfinite(Asketch)):
                                     raise np.linalg.LinAlgError('non-finite values in Asketch')
                                 # Solve the sketched system
-                                x_star_sketch = lstsq(Asketch, bsketch)[0]
-                                errs_SketchSolve[i3, 0, i4] = norm(A @ x_star_sketch - b, 2)/res_opt2
-                                errs_SketchSolve[i3, 1, i4] = norm(A @ x_star_sketch - b, 'fro')/res_optfro
+                                x_star_sketch = solveLS(Asketch, bsketch)
+                                errs_SketchSolve[i3, 0, i4] = norm(A @ x_star_sketch - b)/res_opt
+                                errs_SketchSolve[i3, 1, i4] = norm(x_star_sketch - x_exact)
                             except np.linalg.LinAlgError:
-                                errs_SketchSolve[i3, 0, i4] = np.nan
-                                errs_SketchSolve[i3, 1, i4] = np.nan
+                                errs_SketchSolve[i3, :, i4] = np.nan
                                 print('Problems with sketch, least squares errror set to NaN')
                             print(" l: ", ls[i4],
-                                        "\n  Error ratio 2 norm: ", errs_SketchSolve[i3, 0, i4], "\n Error ratio fro norm", errs_SketchSolve[i3, 1, i4], "\n")
+                                        "\n  Residual ratio: ", errs_SketchSolve[i3, 0, i4], "\n  Solution error: ", errs_SketchSolve[i3, 1, i4], "\n")
                             print("\n Time to sketch ", t_G, " seconds\n")
                     if rank == 0:
                         dataHere = errs_SketchSolve.tolist()

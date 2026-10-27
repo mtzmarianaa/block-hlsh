@@ -20,135 +20,112 @@ import time
 
 def gaussian_sketch_1d(A, l, comm, side="left", seed=257, timings = False):
     """
-    Apply a Gaussian sketch to `A` via row-wise scattering - 1D matrix matrix multiply.
+    Apply a Gaussian sketch to `A` - 1D matrix matrix multiply split along the
+    contracted dimension m.
 
-    When `side=='left'`, A is (m x n) and this computes Omega*A with Omega
-    (l x m) Gaussian, returning an (l x n) sketch. Requires n divisible by
-    the number of ranks. Internally A.T is scattered by rows and the gathered
-    (n x l) product A.T*Omega.T is transposed back before returning.
+    When `side=='left'`, A is (m x n) and this computes Omega.T*A with Omega
+    (m x l) Gaussian, returning an (l x n) sketch.
 
     When `side=='right'`, A is (n x m) and this computes A*Omega with Omega
-    (m x l) Gaussian, returning an (n x l) sketch. Requires n divisible by
-    the number of ranks.
+    (m x l) Gaussian, returning an (n x l) sketch.
 
     Vector inputs are also supported. For 'left', b of shape (m,) or (m, 1)
     yields Omega*b of shape (l,) or (l, 1); for 'right', v of shape (m,) or
-    (1, m) yields v*Omega of shape (l,) or (1, l). Vectors are sketched by
-    splitting the contracted dimension m across ranks and summing partial
-    products, so they carry no divisibility requirement. The same seed draws
-    the same Omega as the matrix path.
+    (1, m) yields v*Omega of shape (l,) or (1, l). The same seed and m draw
+    the same Omega for a matrix and a vector.
 
-    Returns the assembled matrix on rank 0 plus the local chunk that each
-    process computed (for 'right' a row block of the result; for 'left' a
-    row block of the transposed result, i.e. a column block of Omega*A; for
-    vectors the local partial product).
+    The contracted dimension m is split across ranks (uneven blocks allowed,
+    so nothing has to be divisible by the number of ranks): rank r gets its
+    rows X_r of X = A ('left') or X = A.T ('right'), draws its own rows
+    Omega_r of the (m x l) Gaussian locally and the partial products
+    Omega_r.T * X_r (l x n) are Reduce-summed on rank 0. Omega is never
+    broadcast nor held in full: it is drawn in chunks of _GAUSS_CHUNK rows,
+    chunk c from the generator default_rng([seed, c]), so Omega only depends
+    on the seed (rank 0's, broadcast) and not on the number of ranks.
+
+    Returns the assembled matrix on rank 0 plus the local chunk of each
+    process: for a 'right' matrix sketch the rank's row block of the
+    (n x l) result (row blocks as evenly split as possible), otherwise the
+    rank's partial product Omega_r.T * X_r (l x n).
     """
     rank = comm.Get_rank()
     size = comm.Get_size()
+    t_start = time.time()
     if rank == 0:
-        if side == 'left':
-            is_vec = A.ndim == 1 or A.shape[1] == 1
+        A = np.asarray(A, dtype=np.float64)
+        in_ndim = A.ndim
+        if A.ndim == 1:
+            X = A.reshape((-1, 1))
         else:
-            is_vec = A.ndim == 1 or A.shape[0] == 1
+            X = A if side == 'left' else A.T
+        # Scatterv sends raw buffer memory, so X must be contiguous
+        X = np.ascontiguousarray(X)
+        m, n = X.shape
     else:
-        is_vec = None
-    is_vec = comm.bcast(is_vec, root=0)
-    if is_vec:
-        return _gaussian_sketch_1d_vector(A, l, comm, side, seed, timings)
-    if side == 'left' and rank == 0:
-        # Scatterv sends raw buffer memory, so the transpose must be
-        # materialized contiguously before scattering.
-        A = np.ascontiguousarray(A.T)
-    if rank == 0:
-        rows, cols = A.shape
-    else:
-        rows = cols = None
-    t_start = time.time()
-    rows = comm.bcast(rows, root=0)
-    cols = comm.bcast(cols, root=0)
-    t_setup = time.time() - t_start
-    if rows % size != 0:
-        raise ValueError("Matrix rows must be divisible by the number of MPI ranks")
-    t_start = time.time()
-    block_rows = rows // size
-    sendcounts = [block_rows * cols] * size
-    displs = np.arange(size, dtype=int) * block_rows * cols
-    localA = np.empty((block_rows, cols), dtype=np.float64)
-    flat_send = A if rank == 0 else None
-    comm.Barrier()
-    comm.Scatterv([flat_send, sendcounts, displs, MPI.DOUBLE], localA, root=0)
-    np.random.seed(seed)
-    omega = 1/sqrt(l)*np.random.normal(scale=1.0, size=(cols, l)) if rank == 0 else None
-    omega = comm.bcast(omega, root=0)
-    local_result = localA @ omega
-    gather_counts = np.full(size, block_rows * l, dtype=int)
-    gather_displs = np.arange(size, dtype=int) * block_rows * l
-    recv_buffer = np.zeros((rows, l), dtype=np.float64) if rank == 0 else None
-    comm.Barrier()
-    comm.Gatherv(local_result, [recv_buffer, gather_counts, gather_displs, MPI.DOUBLE], root=0)
-    t_endSketch = time.time() - t_start
-    if rank == 0 and side == 'left':
-        # Gathered buffer holds A.T @ Omega.T of shape (n, l); the left
-        # sketch Omega @ A is its transpose.
-        recv_buffer = np.ascontiguousarray(recv_buffer.T)
-    comm.Barrier()
-    if timings:
-        return recv_buffer, local_result, t_setup + t_endSketch
-    else:
-        return recv_buffer, local_result
-
-
-def _gaussian_sketch_1d_vector(A, l, comm, side, seed, timings):
-    """
-    Gaussian-sketch a vector by splitting the contracted dimension m across
-    ranks: each rank multiplies its block of the vector with its row block of
-    omega (m x l) and the partial (l,) products are Reduce-summed on rank 0.
-
-    Omega is drawn on rank 0 exactly as in the matrix path (shape (m, l),
-    scale 1/sqrt(m)), so the same seed yields the same Omega for a matrix
-    and a vector sketch. Uneven block sizes are allowed, so m need not be
-    divisible by the number of ranks.
-    """
-    rank = comm.Get_rank()
-    size = comm.Get_size()
-    t_start = time.time()
-    if rank == 0:
-        orig_ndim = A.ndim
-        v = np.ascontiguousarray(A, dtype=np.float64).reshape(-1)
-        m = v.shape[0]
-    else:
-        v = None
-        m = None
-    m = comm.bcast(m, root=0)
+        X = in_ndim = m = n = None
+    m, n, in_ndim, seed = comm.bcast((m, n, in_ndim, seed), root=0)
     t_setup = time.time() - t_start
     t_start = time.time()
-    counts = np.full(size, m // size, dtype=int)
-    counts[: m % size] += 1
-    displs = np.concatenate(([0], np.cumsum(counts[:-1])))
-    local_v = np.empty(counts[rank], dtype=np.float64)
+    counts, displs = _even_split(m, size)
+    X_local = np.empty((counts[rank], n), dtype=np.float64)
     comm.Barrier()
-    comm.Scatterv([v, counts, displs, MPI.DOUBLE], local_v, root=0)
-    if rank == 0:
-        np.random.seed(seed)
-        omega = 1/sqrt(l)*np.random.normal(scale=1.0, size=(m, l))
-    else:
-        omega = None
-    local_omega = np.empty((counts[rank], l), dtype=np.float64)
-    comm.Scatterv([omega, counts * l, displs * l, MPI.DOUBLE], local_omega, root=0)
-    local_result = local_v @ local_omega
-    result = np.zeros(l, dtype=np.float64) if rank == 0 else None
+    comm.Scatterv([X, counts * n, displs * n, MPI.DOUBLE], X_local, root=0)
+    local_result = _gaussian_rows_T_times(X_local, displs[rank], l, seed)
+    result = np.empty((l, n), dtype=np.float64) if rank == 0 else None
     comm.Barrier()
     comm.Reduce(local_result, result, op=MPI.SUM, root=0)
     t_endSketch = time.time() - t_start
-    if rank == 0 and orig_ndim == 2:
-        # Match the orientation of the sketched input: Omega@b is a column
-        # for side='left', v@Omega is a row for side='right'.
-        result = result.reshape((l, 1)) if side == 'left' else result.reshape((1, l))
+    if rank == 0:
+        # result = Omega.T * X: (l x n) is already Omega*A for 'left',
+        # 'right' wants A*Omega = (Omega.T * A.T).T
+        if side != 'left':
+            result = np.ascontiguousarray(result.T)
+        if in_ndim == 1:
+            result = result.reshape(-1)
+    if side != 'left' and in_ndim == 2 and n > 1:
+        # Every rank keeps its row block of the (n x l) sketch A*Omega
+        rcounts, rdispls = _even_split(n, size)
+        local_result = np.empty((rcounts[rank], l), dtype=np.float64)
+        comm.Scatterv([result, rcounts * l, rdispls * l, MPI.DOUBLE], local_result, root=0)
     comm.Barrier()
     if timings:
         return result, local_result, t_setup + t_endSketch
     else:
         return result, local_result
+
+
+# Rows of the Gaussian Omega drawn per generator call in gaussian_sketch_1d
+_GAUSS_CHUNK = 4096
+
+def _even_split(m, size):
+    '''
+    Counts and displacements splitting m rows among size ranks as evenly as possible
+    '''
+    counts = np.full(size, m // size, dtype=np.int64)
+    counts[: m % size] += 1
+    displs = np.concatenate(([0], np.cumsum(counts[:-1]))).astype(np.int64)
+    return counts, displs
+
+def _gaussian_rows_T_times(X_local, row_start, l, seed, chunk = _GAUSS_CHUNK):
+    '''
+    Omega[row_start:row_start + r, :].T * X_local (l x n) for X_local (r x n), where
+    Omega (m x l) has i.i.d. N(0, 1/l) entries and chunk c (rows c*chunk to
+    (c+1)*chunk - 1) is drawn from default_rng([seed, c]). Full chunks are always
+    drawn, so row i of Omega only depends on (seed, i), and only one chunk of
+    Omega is held at a time.
+    '''
+    r, n = X_local.shape
+    out = np.zeros((l, n), dtype=np.float64)
+    row_end = row_start + r
+    c = row_start // chunk
+    while c * chunk < row_end:
+        c0 = c * chunk
+        lo, hi = max(c0, row_start), min(c0 + chunk, row_end)
+        G = np.random.default_rng([seed, c]).standard_normal((chunk, l))
+        out += G[lo - c0 : hi - c0].T @ X_local[lo - row_start : hi - row_start]
+        c += 1
+    out *= 1/sqrt(l)
+    return out
 
 
 def sparse_stack(A, m, n, l, comm, side="left", seed=257, zeta=1, testing=True, timings=False):
@@ -228,6 +205,7 @@ def _sparse_stack_apply_local(A_local, m_local, n, l, comm, seed, zeta, testing)
     size = comm.Get_size()
     zeta_eff = min(int(zeta), l)
     total_scale = 1.0 / sqrt(zeta_eff)
+    seed = comm.bcast(seed, root=0) # Column block r uses seed + r, never a shared seed
     seed_r = seed + rank if seed is not None else None
 
     t_start = time.time()
@@ -323,13 +301,16 @@ def sparse_stack_bcast(A, m, n, l, comm, side="left", seed=257, zeta=1, timings=
     :param l: sketching dimension (must be divisible by size)
     :param comm: MPI communicator
     :param side: string, left or right sketching
-    :param seed: random seed (same on all ranks)
+    :param seed: random seed (rank 0's value is broadcast to all ranks)
     :param zeta: number of nonzeros per column in full S
     '''
     rank = comm.Get_rank()
     size = comm.Get_size()
     if l % size != 0:
         raise ValueError("Sketching dimension l must be divisible by the number of MPI ranks")
+    # Every rank rebuilds the same global S and keeps its rows, so the seed must
+    # match everywhere, otherwise columns don't have exactly zeta nonzeros
+    seed = comm.bcast(seed, root=0)
 
     if rank == 0 and side == 'right':
         A = deep_transpose(A, A.shape[1]).reshape((A.shape[1], A.shape[0]))

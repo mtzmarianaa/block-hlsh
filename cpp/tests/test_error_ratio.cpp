@@ -212,8 +212,6 @@ int main(int argc, char** argv) {
     const std::vector<int> ls_test = {64, 128, 256};
     // Target ranks for approximation quality
     const std::vector<int> ks_test = {8, 16, 32};
-    // Rotation levels for c_hrht
-    const std::vector<int> rot_levels = {0, 4};
     // Matrix types
     struct MatrixDef { std::string name; std::vector<double> sigma; };
     std::vector<MatrixDef> mats;
@@ -250,16 +248,16 @@ int main(int argc, char** argv) {
             if (rank == 0) std::printf("\n  l=%d\n", l);
 
             // ── c_hrht ──────────────────────────────────────────────────
-            for (int rl : rot_levels) {
+            {
                 double t_sketch = 0.0;
                 auto A_s = c_hrht(
                     rank == 0 ? A.data() : nullptr,
                     m, n, l, MPI_COMM_WORLD,
-                    /*seed_local=*/166297, /*seed_global=*/257, rl,
+                    /*seed_local=*/166297, /*seed_global=*/257,
                     /*zeta=*/1, &t_sketch);
 
                 if (rank == 0) {
-                    std::printf("  c_hrht (rot=%d)  t=%.3fs", rl, t_sketch);
+                    std::printf("  c_hrht             t=%.3fs", t_sketch);
                     for (int k : ks_test) {
                         if (k >= std::min(l, n)) continue;
                         double er = error_ratio(A.data(), m, n,
@@ -330,10 +328,11 @@ int main(int argc, char** argv) {
         for (int t = 0; t < n_trials; t++) {
             double dt;
             c_hrht(rank == 0 ? A_time.data() : nullptr,
-                   m, n, l_time, MPI_COMM_WORLD, 166297, 257, 4, /*zeta=*/1, &dt);
+                   m, n, l_time, MPI_COMM_WORLD, 166297, 257, /*zeta=*/1, &dt);
             tc += dt;
             bd_hrht(rank == 0 ? A_time.data() : nullptr,
-                    m, n, l_time, MPI_COMM_WORLD, 166297, 257, /*zeta=*/1, &dt);
+                    m, n, l_time, MPI_COMM_WORLD, 166297, 257, /*zeta=*/1,
+                    &dt);
             tbd += dt;
         }
         if (rank == 0) {

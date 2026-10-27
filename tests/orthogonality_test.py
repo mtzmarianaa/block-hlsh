@@ -25,6 +25,8 @@ from mpi4py import MPI
 import scipy
 import matplotlib.pyplot as plt
 from math import log
+from src.block_hlsh.cpp_interface import c_rand_kac_cpp
+from src.block_hlsh.hlsh import RKW_FACTORS, rkw_nRounds
 
 '''
 TESTING ON MATRICES WITH DIFFERENT LEVERAGE SCORE STRUCTURE:
@@ -442,3 +444,23 @@ if rank == 0:
     plt.legend()
     plt.savefig(pathPlots + "levScoresHom_U8.png")
 
+
+#####
+# Same diagnostics with the 1D-rkw transform [K_1 ... K_p] for every nRounds = factor * r * log(r),
+# r = m / size. Applied to the V's directly, without forming the m x m transform.
+nRoundsList = rkw_nRounds(r) # Same order as RKW_FACTORS
+Vs = [V1, V2, V3, V4, V5, V6, V7, V8] if rank == 0 else None
+Vzero = np.zeros((m, n)) if rank != 0 else None # Only rank 0's matrix is used
+for i_f in range(len(RKW_FACTORS)):
+    nRounds = nRoundsList[i_f]
+    if rank == 0:
+        print("\n\n1D-rkw with nRounds = ", nRounds, " (", RKW_FACTORS[i_f], " r log r )")
+    for j in range(8):
+        U_kac, _ = c_rand_kac_cpp(Vs[j] if rank == 0 else Vzero, m, n, comm, nRounds, seedLocal = 166297)
+        if rank == 0:
+            UU_kac, _, _ = svd(U_kac, full_matrices=False)
+            lev_U_kac = lev_scoresi(UU_kac)
+            norms_U_kac = lev_scoresi(U_kac)
+            print("  U" + str(j+1) + ": orthogonality loss ", norm(U_kac.T@U_kac - I),
+                  ", leverage scores gap ", np.max(lev_U_kac) - np.min(lev_U_kac),
+                  ", difference in leverage scores and row norms ", norm(lev_U_kac - norms_U_kac)/norm(lev_U_kac))

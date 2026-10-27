@@ -75,3 +75,23 @@ def wesAndersonColors():
              '#2F88A6', '#008E74', '#6C6E00', '#534658', '#2A2446', '#463A68', '#545A7E', '#4A7B89', '#63ABB9', '#A0C6D3' ]
     return c_WA
 
+def darjeeling():
+    '''
+    Wes Anderson colors for plots, from Darjeeling Limited.
+    By row:
+    rust
+    mustard
+    teal
+    sepia
+    rose
+    olive
+    violet
+    '''
+    c_D = [ ['#F7C2B0', '#EF6A52', '#C2452B', '#8E2B14', '#561A0C'], 
+            ['#F7DE96', '#EDB43A', '#CC9714', '#A87A00', '#6B4E05'],
+            ['#C2E6EA', '#72BEC6', '#3A949E', '#1F6E78', '#12434A'],
+            ['#D8C4AD', '#A89A8C', '#7C6D64', '#57483F', '#2E2622'], 
+            ['#EBC3D3', '#C98BA6', '#9E5F7E', '#6E3D57', '#3F2133'],
+            ['#DCE0B8', '#ABB27A', '#7E8A4A', '#56602E', '#313818'],
+            ['#DCCFF9', '#B08EF6', '#8A62D6', '#6D3FB8', '#3E2470'] ]  
+    return c_D

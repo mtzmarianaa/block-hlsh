@@ -1,6 +1,9 @@
-### Plot results from Nystrom testing. Here we plot the errors in 2 and Frobenius norm
-### against the rank k of the approximation. One line per rotation level, one plot per 
-### number of processors and subsampling level (s)
+# We plot the results of nystrom_test.py: relative errors ||A - A_nyst|| / ||A|| in 2 and Frobenius norm
+# and run times of the Nystrom approximation, for different sketching matrices, sketch dimensions l
+# (rank k = l - const) and numbers of processors p. Only one sparsity s is tested.
+
+#### PLOTTING SCRIPT
+
 
 import os
 import sys
@@ -16,248 +19,141 @@ sys.path.append(PROJECT_PATH)
 sys.path.append(SOURCE_PATH)
 sys.path.append(SCRIPTS_PATH)
 pathPlots = "/Users/mmartine/Library/Mobile Documents/com~apple~CloudDocs/Documents/"
-pathPlots += "Documents-MarianasMacBookPro/EPFL/Block HRHT/Figures/MNIST/1D/10/"
+pathPlots += "Documents-MarianasMacBookPro/EPFL/Block HRHT/Figures/Nystrom/"
 
 import numpy as np
 import matplotlib.pyplot as plt
 import json
-from src.block_hlsh.utils import wesAndersonColors
+from src.block_hlsh.utils import darjeeling
+from src.block_hlsh.hlsh import rkw_tag, RKW_FACTORS
 
-cWA = wesAndersonColors() # Wes Anderson color pallete
-# colsRotLevs = [ cWA[0], cWA[2], cWA[4], cWA[6], cWA[10], cWA[11] ] # Warms, for when we have many rot levs to plot
-# colsRotLevs = [ cWA[0], cWA[4], cWA[10], cWA[11] ] # For when we don't have too many rot levs to plot
-colsRotLevs = [ cWA[0], cWA[3], cWA[6], cWA[9], cWA[10], cWA[12] ]
-colsSarseStack = [ "#A18AFF", "#582EFF", "#3200FF", "#2100A3" ]
+# TeX fonts in every figure (as in injection_dilation_plot.py)
+plt.rcParams.update({ 'text.usetex': True, 'font.family': 'serif', 'font.serif': ['Computer Modern Roman'] })
+# Faint grid lines (drawn below the data), use ax.grid(True, **gridKw)
+gridKw = dict(color = '#C9C9C9', linewidth = 0.75)
+os.makedirs(pathPlots, exist_ok = True)
 
-inName = "nystrom_mnist_10_1d_s8_loc"  # Name of the input file to read
-maxPlot = 1e-1
-minPlot = 1e-8
-titles = False
-plotGaussian = True # If we also want to plot the errors coming from the Gaussian distribution
-plotSparseStack = True
 
-# Read data
-filePathIn = "./data/Nystrom/" + inName + ".json"
+####### PARAMETERS
+
+filePathIn = "./data/Nystrom/nystrom_A14_11.json" # As saved by nystrom_test.py
+pctBand = [10, 90] # Percentiles of the experiments shown as bands
+ylims = None       # [[low, high] 2 norm error, [low, high] Frobenius error], None: from the data
+iLTime = -1        # Index into ls of the sketch dimension used in the run time vs p figure
+
+
+####### READ DATA
+
 with open(filePathIn, 'r') as f:
     data = json.load(f)
-f.close()
 
-n = data['n']
-ls = data['ls']
-ss = data['ss']
-# ranks = np.array(data['ranks'])
-# ranks = np.array( [ 60, 80, 100, 120, 140, 160, 180, 200, 220, 240, 260 ] ) - 10
-ranks = np.array( [ 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200 ] ) - 10
-tests = data['tests']
-# rotLevs = data['rotLevs']
-rotLevs = [0, 8] # Rotation levels to consider
+params = data['params']
+ls = np.array(params['ls'])
+kOffset = params['ranks'][0] - params['ls'][0] # rank k = l + kOffset
+s = params['ss'][0] # Only one sparsity
+ps = sorted([key for key in data if key[0] == 'p' and key[1:].isdigit()], key = lambda pp: int(pp[1:]))
+bestErrors = np.array(data['best_errors']) # (2, len(ls)): [0] 2 norm, [1] Frobenius norm
 
+def errsOf(pp, key, iNorm):
+    # Relative errors (nExp, len(ls)) in 2 norm (iNorm = 0) or Frobenius norm (iNorm = 1), None if not run.
+    # Zeros (rank k larger than the approximation) are left out
+    try:
+        errs = np.array(data[pp][key]['errors'])[:, iNorm, 0, :]
+    except KeyError:
+        return None
+    return np.where(errs > 0, errs, np.nan)
 
-# pTest = ['8', '16', '32'] # For running on cluster
-pTest = ['2'] # For running on local machine, just to test the plotting
-
-# Get max and min for the plots if needed
-if maxPlot == 'auto' or minPlot == 'auto':
-    maxPlot = 1.0
-    minPlot = 1.0
-    for test in tests:
-        dataHere = data[str(test)]  # Local subdict
-        svd_errors = np.array( dataHere['svd_errors'] ) # Best rank k approximation via svd
-        for i1 in range(len(pTest)):
-            p = 'p' + pTest[i1]
-            dataHereP = dataHere[p]
-            for i_s in range(len(ss)):
-                dataAllR_all = np.array( [ dataHere[p][ 'rL' + str(rotL) ] for rotL in rotLevs ] )
-                dataAllR = np.median(dataAllR_all, axis = 1)
-                maxPlot = 1.25*max( max(maxPlot, np.max(dataAllR)), np.max(svd_errors) )
-                print("maxPlot: ", maxPlot, " minPlot: ", minPlot, " p = ", p, " s = ", ss[i_s])
-                minPlot = 0.25*min( min(minPlot, np.min(dataAllR[dataAllR > 0]) ), np.min(svd_errors) )
-
-for test in tests:
-    dataHere = data[str(test)]  # Local subdict
-    description = dataHere['description']
-    svd_errors = np.array( dataHere['svd_errors'] ) # Best rank k approximation via svd
-    svd_errors_spectral = svd_errors[0, :]
-    svd_errors_fro = svd_errors[1, :]
-    for i1 in range(len(pTest)):
-        p = 'p' + pTest[i1]
-        dataHereP = dataHere[p]
-        for i_s in range(len(ss)):
-            s = ss[i_s]
-            dataAllR_all = np.array( [ dataHere[p][ 'rL' + str(rotL) ] for rotL in rotLevs ] )
-            # dataAllR = np.mean(dataAllR_all, axis = 1)
-            dataAllR = np.median(dataAllR_all, axis = 1)
-            dataAllR10 = np.quantile(dataAllR_all, 0.1, axis = 1)
-            dataAllR90 = np.quantile(dataAllR_all, 0.9, axis = 1)
-            if plotGaussian and 'gaussian' in dataHere.keys():
-                dataAllGaussian = np.array(  dataHere['gaussian']  )
-                # dataGaussianMean = np.mean(dataAllGaussian, axis = 0)
-                dataGaussianMean = np.median(dataAllGaussian, axis = 0)
-                dataGaussian10 = np.quantile(dataAllGaussian, 0.1, axis = 0)
-                dataGaussian90 = np.quantile(dataAllGaussian, 0.9, axis = 0)
-            if plotSparseStack and 'ss' + p in dataHere.keys():
-                dataAllSparseStack = np.array(  dataHere['ss' + p]  )
-                # dataSparseStackMean = np.mean(dataAllSparseStack, axis = 0)
-                dataSparseStackMean = np.median(dataAllSparseStack, axis = 0)
-                dataSparseStack10 = np.quantile( dataAllSparseStack, 0.1, axis = 0)
-                dataSparseStack90 = np.quantile( dataAllSparseStack, 0.9, axis = 0)
-            # Plot for 2 norm error
-            # Without error bars
-            plt.figure()
-            max_rank = 0
-            for i_rot in range(len(rotLevs)):
-                dataPlotHere = dataAllR[i_rot, 0, i_s, :]
-                max_rank = max(max_rank, np.where(dataPlotHere > 0)[0][-1])
-                plt.plot( ranks[dataPlotHere > 0], dataPlotHere[dataPlotHere > 0],
-                        label =  '$\Psi_{ ' + str(rotLevs[i_rot]//2) + ' }$',
-                        color = colsRotLevs[i_rot],
-                        marker = '+', markersize = 4 )
-            max_rank = min(max_rank + 1, len(ranks))
-            if plotSparseStack and 'ss' + p in dataHere.keys() and i_s == 0:
-                plt.plot( ranks[0:max_rank], dataSparseStackMean[0, i1, :max_rank], 
-                         color = colsSarseStack[i1],
-                         marker = 's', alpha = 1, markersize = 4,
-                         label = 'SparseStack' )
-            if plotGaussian and 'gaussian' in dataHere.keys() and i1 == 0:
-                plt.plot( ranks[0:max_rank], dataGaussianMean[0, i_s, :max_rank], 
-                         color = 'grey', marker = 'x', 
-                         markersize = 4, alpha = 1,
-                         label = 'Gaussian' )
-            plt.plot( ranks[0:max_rank], svd_errors_spectral[0:max_rank], color = 'black', marker = 'o', 
-                     markersize = 4, alpha = 1, linewidth = 1.5,
-                     label = 'Best rank $k$ via SVD' )
-            plt.legend(edgecolor=(0, 0, 0, 0.9), facecolor=(1, 1, 1, 0.0), loc = 'lower left')
-            plt.xlabel('Rank $k$')
-            plt.ylabel('Relative 2 norm error')
-            plt.ylim(minPlot, maxPlot)
-            plt.xlim(ranks[0] - 10, ranks[max_rank-1] + 10 )
-            plt.yscale('log')
-            if titles:
-                plt.title("Relative 2-norm error $p = " + pTest[i1] + "$, $s = " + str(s) + "$")
-            #plt.savefig(pathPlots + '2normError_p' + pTest[i1] + '_s' + str(s) + '.png', dpi = 400, bbox_inches='tight')
-
-            # # With error region
-            plt.figure()
-            max_rank = 0
-            for i_rot in range(len(rotLevs)):
-                dataPlotHere = dataAllR[i_rot, 0, i_s, :]
-                dataPlotHere10 = dataAllR10[i_rot, 0, i_s, :]
-                dataPlotHere90 = dataAllR90[i_rot, 0, i_s, :]
-                max_rank = max(max_rank, np.where(dataPlotHere > 0)[0][-1])
-                plt.plot( ranks[dataPlotHere > 0], dataPlotHere[dataPlotHere > 0],
-                        label =  '$\Psi_{ ' + str(rotLevs[i_rot]//2) + ' }$',
-                        color = colsRotLevs[i_rot],
-                        marker = '+', markersize = 4 )
-                plt.fill_between( ranks[dataPlotHere > 0], 
-                                 dataPlotHere10[dataPlotHere > 0], dataPlotHere90[dataPlotHere > 0],
-                                 color = colsRotLevs[i_rot], alpha = 0.25, linewidth = 0.0 )  
-            max_rank = min(max_rank + 1, len(ranks))
-            if plotSparseStack and 'ss' + p in dataHere.keys() and i_s == 0:
-                plt.plot( ranks[0:max_rank], dataSparseStackMean[0, i1, :max_rank], 
-                         color = colsSarseStack[i1],  
-                         marker = 's', alpha = 1, markersize = 4,
-                         label = 'SparseStack' )
-                plt.fill_between( ranks[0:max_rank], 
-                                 dataSparseStack10[0, i1, :max_rank], dataSparseStack90[0, i1, :max_rank],
-                                 color = colsSarseStack[i1], alpha = 0.25, linewidth = 0.0 )
-            if plotGaussian and 'gaussian' in dataHere.keys() and i1 == 0:
-                plt.plot( ranks[0:max_rank], dataGaussianMean[0, i_s, :max_rank], 
-                         color = 'grey', marker = 'x', 
-                         markersize = 4, alpha = 1,
-                         label = 'Gaussian' )
-                plt.fill_between( ranks[0:max_rank], 
-                                 dataGaussian10[0, i_s, :max_rank], dataGaussian90[0, i_s, :max_rank],
-                                 color = 'grey', alpha = 0.25, linewidth = 0.0 )
-            plt.plot( ranks[0:max_rank], svd_errors_spectral[0:max_rank], color = 'black', marker = 'o', 
-                     markersize = 4, alpha = 1, linewidth = 1.5,
-                     label = 'Best rank $k$ via SVD' )
-            plt.legend()
-            plt.xlabel('Rank $k$')
-            plt.ylabel('Relative 2 norm error')
-            plt.ylim(minPlot, maxPlot)
-            plt.yscale('log')
-            if titles:
-                plt.title("Relative 2-norm error $p = " + pTest[i1] + "$, $s = " + str(s) + "$")
-            #plt.savefig(pathPlots + '2normError_bars_p' + pTest[i1] + '_s' + str(s) + '.png', dpi = 400)
+def timesOf(pp, key):
+    # Run times (nExp, len(ls)) in seconds, None if not run
+    try:
+        return np.array(data[pp][key]['times'])[:, 0, :]
+    except KeyError:
+        return None
 
 
-            # Plot for frobenius norm error
-            # Without error bars
-            plt.figure()
-            max_rank = 0
-            for i_rot in range(len(rotLevs)):
-                dataPlotHere = dataAllR[i_rot, 1, i_s, :]
-                max_rank = max(max_rank, np.where(dataPlotHere > 0)[0][-1])
-                plt.plot( ranks[dataPlotHere > 0], dataPlotHere[dataPlotHere > 0],
-                        label =  '$\Psi_{ ' + str(rotLevs[i_rot]//2) + ' }$',
-                        color = colsRotLevs[i_rot],
-                        marker = '+', markersize = 4 )
-            max_rank = min(max_rank + 1, len(ranks))
-            if plotSparseStack and 'ss' + p in dataHere.keys() and i_s == 0:
-                plt.plot( ranks[0:max_rank], dataSparseStackMean[1, i1, :max_rank], 
-                         color = colsSarseStack[i1],
-                         marker = 's', alpha = 1, markersize = 4,
-                         label = 'SparseStack' )
-            if plotGaussian and 'gaussian' in dataHere.keys() and i1 == 0:
-                plt.plot( ranks[0:max_rank], dataGaussianMean[1, i_s, :max_rank], 
-                         color = 'grey', marker = 'x', 
-                         markersize = 4, alpha = 1,
-                         label = 'Gaussian' )
-            plt.plot( ranks[0:max_rank], svd_errors_fro[0:max_rank], color = 'black', marker = 'o', 
-                     markersize = 4, alpha = 1, linewidth = 1.5,
-                     label = 'Best rank $k$ via SVD' )
-            plt.legend(edgecolor=(0, 0, 0, 0.9), facecolor=(1, 1, 1, 0.0), loc = 'lower left')
-            plt.xlabel('Rank $k$')
-            plt.ylabel('Relative Frobenius error')
-            plt.ylim(minPlot, maxPlot)
-            plt.xlim(ranks[0] - 10, ranks[max_rank-1] + 10 )
-            plt.yscale('log')
-            if titles:
-                plt.title("Relative Frobenius norm error $p = " + pTest[i1] + "$, $s = " + str(s) + "$")
-            #plt.savefig(pathPlots + 'froError_p' + pTest[i1] + '_s' + str(s) + '.png', dpi = 400, bbox_inches='tight')
+####### STYLES: one line per sketching matrix, colors, markers and labels as in sketchsolve_plot.py
+# (one s: solid line and darker shade, as the largest s there)
 
-            # # With error region
-            plt.figure()
-            max_rank = 0
-            for i_rot in range(len(rotLevs)):
-                dataPlotHere = dataAllR[i_rot, 1, i_s, :]
-                dataPlotHere10 = dataAllR10[i_rot, 1, i_s, :]
-                dataPlotHere90 = dataAllR90[i_rot, 1, i_s, :]
-                max_rank = max(max_rank, np.where(dataPlotHere > 0)[0][-1])
-                plt.plot( ranks[dataPlotHere > 0], dataPlotHere[dataPlotHere > 0],
-                        label =  '$\Psi_{ ' + str(rotLevs[i_rot]//2) + ' }$',
-                        color = colsRotLevs[i_rot],
-                        marker = '+', markersize = 4 )
-                plt.fill_between( ranks[dataPlotHere > 0], 
-                                 dataPlotHere10[dataPlotHere > 0], dataPlotHere90[dataPlotHere > 0],
-                                 color = colsRotLevs[i_rot], alpha = 0.25, linewidth = 0.0 )
-            max_rank = min(max_rank + 1, len(ranks)) 
-            if plotSparseStack and 'ss' + p in dataHere.keys() and i_s == 0:
-                plt.plot( ranks[0:max_rank], dataSparseStackMean[1, i1, :max_rank], 
-                         color = colsSarseStack[i1],
-                         marker = 's', alpha = 1, markersize = 4,
-                         label = 'SparseStack' )
-                plt.fill_between( ranks[0:max_rank], 
-                                 dataSparseStack10[1, i1, :max_rank], dataSparseStack90[1, i1, :max_rank],
-                                 color = colsSarseStack[i1], alpha = 0.25, linewidth = 0.0 )
-            if plotGaussian and 'gaussian' in dataHere.keys() and i1 == 0:
-                plt.plot( ranks[0:max_rank], dataGaussianMean[1, i_s, :max_rank], 
-                         color = 'grey', marker = 'x', 
-                         markersize = 4, alpha = 1,
-                         label = 'Gaussian' )
-                plt.fill_between( ranks[0:max_rank], 
-                                 dataGaussian10[1, i1, :max_rank], dataGaussian90[1, i1, :max_rank],
-                                 color = 'grey', alpha = 0.25, linewidth = 0.0 )
-            plt.plot( ranks[0:max_rank], svd_errors_fro[0:max_rank], color = 'black', marker = 'o', 
-                     markersize = 4, alpha = 1, linewidth = 1.5,
-                     label = 'Best rank $k$ via SVD' )
-            plt.legend()
-            plt.xlabel('Rank $k$')
-            plt.ylabel('Relative Frobenius error')
-            plt.ylim(minPlot, maxPlot)
-            plt.yscale('log')
-            if titles:
-                plt.title("Relative Frobenius norm error $p = " + pTest[i1] + "$, $s = " + str(s) + "$")
-            #plt.savefig(pathPlots + 'froError_bars_p' + pTest[i1] + '_s' + str(s) + '.png', dpi = 400)
+c_D = darjeeling()
+shade = 3
+# (key, color, marker, line style, label), Gaussian last
+lines = [ ('bhlsh', c_D[0][shade], '^', '-', '1D HRHT s' + str(s)),
+          ('bd-hrht', c_D[6][shade], 's', '-', 'bd HRHT s' + str(s)),
+          ('ss', c_D[2][shade], '+', '-', 'SparseStack ' + str(s)) ]
+lines += [ (rkw_tag(f), c_D[1][RKW_FACTORS.index(f)], 'd', '-', '1D HRGR $ N = ' + str(f) + '$ s' + str(s))
+           for f in params['rkw_factors'] ]
+lines += [ ('gaussian', 'black', 'o', '-', 'Gaussian') ]
+
+def plotBand(ax, x, vals, col, mk, ls_, lab):
+    # Median and pctBand band of the experiments (rows of vals)
+    low, high = np.nanpercentile(vals, pctBand, axis = 0)
+    ax.plot(x, np.nanmedian(vals, axis = 0), color = col, marker = mk, linestyle = ls_, markersize = 4, label = lab)
+    ax.fill_between(x, low, high, color = col, alpha = 0.2, linewidth = 0)
+
+def figureLegend(fig, axs):
+    # One legend entry per line, from every axes (a sketch may be missing in some)
+    handles = {}
+    for ax in axs:
+        for h, lab in zip(*ax.get_legend_handles_labels()):
+            handles.setdefault(lab, h)
+    fig.legend(handles.values(), handles.keys(), loc = 'outside right center', fontsize = 9)
+
+sizeTitle = '$A_{14}$, $n = 2^{' + str(int(np.log2(params['n']))) + '}$, $k = l ' + ('+' if kOffset >= 0 else '-') + ' ' + str(abs(kOffset)) + '$'
 
 
+##########################################################################
+# Errors and run time vs sketch dimension l: 2 norm error, Frobenius error, run time side by side,
+# one line per sketching matrix (median and pctBand band of the experiments), one figure per p
+
+normLabels = ['relative error $\\|A - \\hat{A}\\|_2 / \\|A\\|_2$', 'relative error $\\|A - \\hat{A}\\|_F / \\|A\\|_F$']
+for pp in ps:
+    fig, axs = plt.subplots(1, 3, squeeze = False, layout = 'constrained', figsize = (15, 4.5))
+    axs = axs[0]
+    for iNorm in range(2):
+        ax = axs[iNorm]
+        for (key, col, mk, ls_, lab) in lines:
+            errs = errsOf(pp, key, iNorm)
+            if errs is not None:
+                plotBand(ax, ls, errs, col, mk, ls_, lab)
+        ax.plot(ls, bestErrors[iNorm], color = 'k', linestyle = '--', linewidth = 0.75, label = 'Best rank $k$')
+        ax.set_yscale('log')
+        if ylims is not None:
+            ax.set_ylim(ylims[iNorm])
+        ax.set_ylabel(normLabels[iNorm])
+    for (key, col, mk, ls_, lab) in lines:
+        times = timesOf(pp, key)
+        if times is not None:
+            plotBand(axs[2], ls, times, col, mk, ls_, lab)
+    axs[2].set_yscale('log')
+    axs[2].set_ylabel('run time (s)')
+    for ax in axs:
+        ax.set_xlabel('sketch dimension $l$')
+        ax.grid(True, **gridKw)
+    figureLegend(fig, axs)
+    fig.suptitle('Nystr\\"om, ' + sizeTitle + ', $p = ' + pp[1:] + '$', fontsize = 16)
+    fig.savefig(pathPlots + 'nystrom_errors_times_vs_l_' + pp + '.png', dpi = 400, bbox_inches = 'tight')
+
+
+##########################################################################
+# Run time vs number of processors p for the sketch dimension ls[iLTime]: one line per sketching
+# matrix (median and pctBand band of the experiments)
+
+if len(ps) > 1:
+    pVals = [int(pp[1:]) for pp in ps]
+    figT, axT = plt.subplots(layout = 'constrained', figsize = (7, 4.5))
+    for (key, col, mk, ls_, lab) in lines:
+        timesP = [timesOf(pp, key) for pp in ps]
+        if any(t is None for t in timesP):
+            continue # Not run for every p
+        plotBand(axT, pVals, np.array([t[:, iLTime] for t in timesP]).T, col, mk, ls_, lab)
+    axT.set_xscale('log', base = 2)
+    axT.set_xticks(pVals, [str(pv) for pv in pVals])
+    axT.set_yscale('log')
+    axT.set_xlabel('number of processors $p$')
+    axT.set_ylabel('run time (s)')
+    axT.grid(True, **gridKw)
+    figureLegend(figT, [axT])
+    figT.suptitle('Nystr\\"om run time, ' + sizeTitle + ', $l = ' + str(ls[iLTime]) + '$', fontsize = 16)
+    figT.savefig(pathPlots + 'nystrom_times_vs_p_l' + str(ls[iLTime]) + '.png', dpi = 400, bbox_inches = 'tight')
+
+plt.show()

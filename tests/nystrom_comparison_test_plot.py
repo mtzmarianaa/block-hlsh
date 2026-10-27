@@ -20,9 +20,22 @@ import numpy as np
 import matplotlib.pyplot as plt
 import json
 from src.block_hlsh.utils import wesAndersonColors
+from src.block_hlsh.hlsh import rkw_tag
+
+
+def plotRkwAx(ax, dataHereP, iErr, rkwFactors):
+    # 1D Kac walk (1D-rkw): one line per saved nRounds = factor * r * log(r), light to dark purple
+    colsRkw = plt.cm.Purples(np.linspace(0.45, 0.95, max(len(rkwFactors), 1)))
+    for i_f, f in enumerate(rkwFactors):
+        if rkw_tag(f) not in dataHereP:
+            continue
+        meanErr = np.mean(np.array(dataHereP[rkw_tag(f)]), axis = 0)[iErr, 0, :]
+        pos = meanErr > 0
+        ax.plot( ranks[pos], meanErr[pos], label = 'Kac ' + str(f) + ' $r \\log r$',
+                color = colsRkw[i_f], marker = '.', linestyle = '--', alpha = 0.8 )
 
 cWA = wesAndersonColors() # Wes Anderson color pallete
-colsRotLevs = [ cWA[0], cWA[2], cWA[4], cWA[6], cWA[10], cWA[11] ] # Warms
+colDHD = cWA[0]
 colsProcs = [cWA[20], cWA[21], cWA[22], cWA[23], cWA[26], cWA[28], cWA[29]] # Cools For number of processors
 
 maxPlot = 1e-4
@@ -41,8 +54,6 @@ pTest = ['8', '16', '32', '64']
 # linestyleProcs = ['-', '--', '-.', ':']
 linestyleProcs = 4*['--']
 markersProcs = ['s', 'x', 'D', '1']
-markersRotLevs = ['o', '+', 'X', 'd', '*']
-linestyleRotLevs = 5*['--']
 
 for i_s in range(len(ss)):
     s = ss[i_s]
@@ -61,7 +72,7 @@ for i_s in range(len(ss)):
             p = 'p' + pTest[i1]
             dataHereP = dataHere[p]
             s = ss[i_s]
-            dataAllR_all = np.array( dataHere[p][ 'rL0' ] )
+            dataAllR_all = np.array( dataHere[p][ 'bd-hrht' ] )
             dataAllR = np.mean(dataAllR_all, axis = 0)
             dataAllR_std = np.std(dataAllR_all, axis = 0)
             # Plot for 2 norm error
@@ -89,7 +100,7 @@ for i_s in range(len(ss)):
 
 # Second row - 1d
 inName = "nystrom_mnist_13_1d_s"
-rotLevs = [0, 2, 8]
+key = 'DHD' # c_randHadamard with D~ H D blocks
 pTest = ['8']
 for i_s in range(len(ss)):
     s = ss[i_s]
@@ -107,21 +118,21 @@ for i_s in range(len(ss)):
         for i1 in range(len(pTest)):
             p = 'p' + pTest[i1]
             dataHereP = dataHere[p]
-            dataAllR_all = np.array( [ dataHere[p][ 'rL' + str(rotL) ] for rotL in rotLevs ] )
-            dataAllR = np.mean(dataAllR_all, axis = 1)
-            dataAllR_std = np.std(dataAllR_all, axis = 1)
+            dataAllR_all = np.array( dataHere[p][key] )
+            dataAllR = np.mean(dataAllR_all, axis = 0)
+            dataAllR_std = np.std(dataAllR_all, axis = 0)
             # Plot for 2 norm error
             # Without error bars
             max_rank = 0
-            for i_rot in range(len(rotLevs)):
-                dataPlotHere = dataAllR[i_rot, 0, 0, :]
-                max_rank = max(max_rank, np.where(dataPlotHere > 0)[0][-1])
-                axs[1,i_s].plot( ranks[dataPlotHere > 0], dataPlotHere[dataPlotHere > 0],
-                        label =  '$\Psi_{ ' + str(rotLevs[i_rot]//2) + ' }$',
-                        color = colsRotLevs[i_rot],
-                        marker = markersRotLevs[i_rot],
-                        linestyle = linestyleRotLevs[i_rot],
-                        alpha = 0.8 )
+            dataPlotHere = dataAllR[0, 0, :]
+            max_rank = max(max_rank, np.where(dataPlotHere > 0)[0][-1])
+            axs[1,i_s].plot( ranks[dataPlotHere > 0], dataPlotHere[dataPlotHere > 0],
+                    label =  r'$\Psi$',
+                    color = colDHD,
+                    marker = 'o',
+                    linestyle = '--',
+                    alpha = 0.8 )
+            plotRkwAx(axs[1, i_s], dataHereP, 0, data.get('rkw_factors', []))
             max_rank = min(max_rank + 1, len(ranks))
             axs[1,i_s].plot( ranks[0:max_rank], svd_errors_spectral[0:max_rank], 
                             color = 'black', 

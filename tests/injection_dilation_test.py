@@ -7,7 +7,7 @@
 # leverage scores of the different matrices before sketching and after sketching
 # for each different value of n. The sketching size is set to 1.5*n
 
-#### TEST GENERATION SCRIPT
+#### TEST GENERATION SCRIPT - TO BE RUN IN A CLUSTER ENVIRONMENT (MPI)
 
 
 import os
@@ -37,13 +37,16 @@ from src.block_hlsh.cpp_interface import bd_hrht_cpp as bd_hrht
 # from src.block_hlsh.hlsh import c_hrht
 # from src.block_hlsh.hlsh import bd_hrht
 from src.block_hlsh.cpp_interface import c_rand_hadamard_cpp as c_rand_hadamard
+from src.block_hlsh.cpp_interface import rkw_1d_cpp as rkw_1d
+from src.block_hlsh.hlsh import RKW_FACTORS, rkw_nRounds, rkw_tag
 from tests.createTestMatrices import createTestMatrix
 import copy
 
 
-fNameDil = "./data/ErrorRatio/injectivity_dilation_orth.json"
-fNameTime = "./data/ErrorRatio/time_new_orth.json"
-fNameLev = "./data/ErrorRatio/leverage_scores_orth.json"
+# c_hrht blocks are now D~ H D (no rotations / mixing). 
+fNameDil = "./data/ErrorRatio/injectivity_dilation_orth_dhd.json"
+fNameTime = "./data/ErrorRatio/time_new_orth_dhd.json"
+fNameLev = "./data/ErrorRatio/leverage_scores_orth_dhd.json"
 
 verbose = True
 comm = MPI.COMM_WORLD
@@ -51,12 +54,12 @@ rank = comm.Get_rank()
 size = comm.Get_size()
 nBlocks = 'p' + str(size)
 
-sketchings = ['bhlsh', 'bd-hrht', 'sparseStack', 'gaussian']
-rotLevels = [0, 8, 16]
-nExp = 10
+sketchings = ['bhlsh', 'rkw', 'bd-hrht', 'sparseStack', 'gaussian']
+# 1D-rkw: nRounds = factor * r * log(r) for factor in RKW_FACTORS, r = m / size (left sketch)
+nExp = 20
 
 # Target ranks as fractions of m: k = int(k_frac * n)
-k_fracs = [1.05, 1.1, 1.5, 2]
+k_fracs = [1.05, 1.1, 1.5, 2, 4]
 
 # Sparsity values for sparse sign sketching matrix (non-zeros per column)
 # s_values = [1, 2, 4]
@@ -64,10 +67,13 @@ s_values = [1, 4]
 
 # V matrices (semi-orthogonal test matrices)
 # matsV = [0, 1, 2, 3, 4, 6, 8, 10, 13, 14, 15, 19, 20, 36, 37, 38]
-matsV = [0, 1, 2, 6, 15]
+matsV = [0, 1, 2, 4, 6, 13, 15, 19, 20]
 
 # Sizes for V 
-sizesV = [ [2**15, 2**7], [2**15, 2**8], [2**15, 2**9], [2**15, 2**10] ]
+# sizesV = [ [2**15, 2**7], [2**15, 2**8], 
+#           [2**15, 2**9], [2**15, 2**10] ] # Local runs only
+sizesV = [ [2**16, 2**9], [2**17, 2**9], 
+          [2**18, 2**9] ] # Cluster runs only
 
 def saveFiles(data, fName):
     # Save the json file
@@ -113,6 +119,11 @@ if rank == 0:
         dataTime = copy.deepcopy(data)
         dataLev = copy.deepcopy(data)
         dataLev['c-hadamard'] = {} # Leverage scores after just applying the 1d hadamard
+    # 1D-rkw entries (also added to files written before 1D-rkw existed)
+    for dX in (dataDil, dataTime, dataLev):
+        dX['tests'].setdefault('rkw', {})
+        if dX.setdefault('rkw_factors', RKW_FACTORS) != RKW_FACTORS:
+            raise ValueError("Saved 1D-rkw results use factors " + str(dX['rkw_factors']) + ", not " + str(RKW_FACTORS))
 
 
 ####################################################
@@ -157,27 +168,27 @@ for i1 in range(len(matsV)):
         # Leverage scores of A after block Hadamard (c_hrht first step)
         if m % size == 0:
             if rank == 0:
-                levScores_gap_randHad = np.zeros((nExp, len(rotLevels)))
+                levScores_gap_randHad = np.zeros(nExp)
                 if mat_key not in dataLev['c-hadamard']:
                     dataLev['c-hadamard'][mat_key] = {}
-            for i_rl in range(len(rotLevels)):
-                rl = rotLevels[i_rl]
-                for i_exp in range(nExp):
-                    A_had_lev, _ = c_rand_hadamard(A, m, n, comm, seedLocal=166297, rotLevel=rl)
-                    if rank == 0:
-                        try:
-                            if not np.all(np.isfinite(A_had_lev)):
-                                raise np.linalg.LinAlgError('non-finite values')
-                            U_lev, S_lev, _ = svd(A_had_lev, full_matrices=False)
-                            if mat_key not in dataLev:
-                                dataLev[mat_key] = {}
-                            levScores = (U_lev**2).sum(axis=1)
-                            levScores_gap_randHad[i_exp, i_rl] = np.max(levScores) - np.min(levScores)
-                            print("Leverage scores gap with rotation level : ", rl, " = ", levScores_gap_randHad[i_exp, i_rl])
-                            print("Injectivity of c_rand_hadamard: ", S_lev[-1], "  , dilation: ", S_lev[0])
-                        except np.linalg.LinAlgError:
-                            print('SVD for leverage scores did not converge, skipping')
-                        
+            for i_exp in range(nExp):
+                seedLocal = random.randint(0, 100000) if rank == 0 else None
+                seedLocal = comm.bcast(seedLocal, root=0) # Same seed on every rank, new one per experiment
+                A_had_lev, _ = c_rand_hadamard(A, m, n, comm, seedLocal=seedLocal)
+                if rank == 0:
+                    try:
+                        if not np.all(np.isfinite(A_had_lev)):
+                            raise np.linalg.LinAlgError('non-finite values')
+                        U_lev, S_lev, _ = svd(A_had_lev, full_matrices=False)
+                        if mat_key not in dataLev:
+                            dataLev[mat_key] = {}
+                        levScores = (U_lev**2).sum(axis=1)
+                        levScores_gap_randHad[i_exp] = np.max(levScores) - np.min(levScores)
+                        print("Leverage scores gap : ", levScores_gap_randHad[i_exp])
+                        print("Injectivity of c_rand_hadamard: ", S_lev[-1], "  , dilation: ", S_lev[0])
+                    except np.linalg.LinAlgError:
+                        print('SVD for leverage scores did not converge, skipping')
+                    
             if rank == 0:
                 appendOrCreate(dataLev['c-hadamard'][mat_key], nBlocks, levScores_gap_randHad)
                 saveFiles(dataLev, fNameLev)
@@ -198,8 +209,7 @@ for i1 in range(len(matsV)):
                 dataHereTime = dataTime['tests']['bhlsh'][mat_key][nBlocks]
             flag = comm.bcast(flag, root=0)
             if flag:
-                for _rotS in [(rl, sv) for rl in rotLevels for sv in s_values]:
-                    rotLevel, s = _rotS
+                for s in s_values:
                     if rank == 0:
                         dilRand = np.zeros((nExp, 2, len(ls)))
                         levRand = np.zeros((nExp, len(ls)))
@@ -208,7 +218,8 @@ for i1 in range(len(matsV)):
                         for i4 in range(len(ls)):
                             seedLocal = random.randint(0, 100000)
                             seedGlobal = random.randint(0, 100000)
-                            Asketch, t_c_hrht = c_hrht(A, m, n, ls[i4], comm, seedLocal=seedLocal, seedGlobal=seedGlobal, rotLevel=rotLevel, zeta=s)
+                            Asketch, t_c_hrht = c_hrht(A, m, n, ls[i4], comm, seedLocal=seedLocal, 
+                                                       seedGlobal=seedGlobal, zeta=s)
                             if rank == 0:
                                 try:
                                     if not np.all(np.isfinite(Asketch)):
@@ -227,21 +238,77 @@ for i1 in range(len(matsV)):
                                     sv_sk = np.zeros((ls[i4]))
                                     print('SVD of sketch did not converge, dilation set to NaN')
                                 timeRand[i3, i4] = t_c_hrht
-                                print("RotLevel: ", str(rotLevel), 
-                                      " s: ", s,
-                                      " l: ", ls[i4],
+                                print("s: ", s,
+                                    " l: ", ls[i4],
                                         "\n  Dilation: ", dilRand[i3, 0, i4], " | ", dilRand[i3, 1, i4],
                                         "Leverage scores gap: ", levRand[i3, i4])
                                 print("\n Time to sketch ", t_c_hrht, " seconds\n")
                     if rank == 0:
-                        appendOrCreate(dataHereLev, 'rL' + str(rotLevel) + '_s' + str(s), levRand)
-                        appendOrCreate(dataHereDil, 'rL' + str(rotLevel) + '_s' + str(s), dilRand)
-                        appendOrCreate(dataHereTime, 'rL' + str(rotLevel) + '_s' + str(s), timeRand)
+                        appendOrCreate(dataHereLev, 's' + str(s), levRand)
+                        appendOrCreate(dataHereDil, 's' + str(s), dilRand)
+                        appendOrCreate(dataHereTime, 's' + str(s), timeRand)
             if rank == 0:
                 dataDil['tests']['bhlsh'][mat_key][nBlocks] = dataHereDil
                 print("Datadil here: ", dilRand)
                 dataLev['tests']['bhlsh'][mat_key][nBlocks] = dataHereLev
                 dataTime['tests']['bhlsh'][mat_key][nBlocks] = dataHereTime
+                saveFiles(dataDil, fNameDil)
+                saveFiles(dataLev, fNameLev)
+                saveFiles(dataTime, fNameTime)
+                print("Saved intermediate results\n")
+        if 'rkw' in sketchings:
+            nRoundsList = rkw_nRounds(m // size) # Same order as RKW_FACTORS
+            if rank == 0:
+                print(" \n\n       1D-RKW, nRounds = " + str(nRoundsList) + " \n\n ")
+                for dX in (dataDil, dataLev, dataTime):
+                    dX['tests']['rkw'].setdefault(mat_key, {}).setdefault(nBlocks, {})['nRounds'] = nRoundsList
+                dataHereDil = dataDil['tests']['rkw'][mat_key][nBlocks]
+                dataHereLev = dataLev['tests']['rkw'][mat_key][nBlocks]
+                dataHereTime = dataTime['tests']['rkw'][mat_key][nBlocks]
+            flag = comm.bcast(flag, root=0)
+            if flag:
+                for i_f in range(len(RKW_FACTORS)):
+                    nRounds = nRoundsList[i_f]
+                    for s in s_values:
+                        if rank == 0:
+                            dilRand = np.zeros((nExp, 2, len(ls)))
+                            levRand = np.zeros((nExp, len(ls)))
+                            timeRand = np.zeros((nExp, len(ls)))
+                        for i3 in range(nExp):
+                            for i4 in range(len(ls)):
+                                seedLocal = random.randint(0, 100000)
+                                seedGlobal = random.randint(0, 100000)
+                                Asketch, t_rkw = rkw_1d(A, m, n, ls[i4], comm, nRounds, seedLocal=seedLocal, 
+                                                        seedGlobal=seedGlobal, zeta=s)
+                                if rank == 0:
+                                    try:
+                                        if not np.all(np.isfinite(Asketch)):
+                                            raise np.linalg.LinAlgError('non-finite values in Asketch')
+                                        u_sketch, sv_sk, _ = np.linalg.svd(Asketch, full_matrices=False)
+                                        dilRand[i3, 0, i4] = float(sv_sk[n-1])
+                                        dilRand[i3, 1, i4] = float(sv_sk[0])
+                                        lev_sketch = (u_sketch**2).sum(axis = 1)
+                                        levRand[i3, i4] = np.max(lev_sketch) - np.min(lev_sketch)
+                                        if len(sv_sk) < min( Asketch.shape ):
+                                            dilRand[i3, 0, i4] = 0.0 # Means we lost singular values
+                                    except np.linalg.LinAlgError:
+                                        dilRand[i3, 0, i4] = np.nan
+                                        dilRand[i3, 1, i4] = np.nan
+                                        levRand[i3, i4] = np.nan
+                                        sv_sk = np.zeros((ls[i4]))
+                                        print('SVD of sketch did not converge, dilation set to NaN')
+                                    timeRand[i3, i4] = t_rkw
+                                    print("nRounds: ", nRounds, " s: ", s,
+                                        " l: ", ls[i4],
+                                            "\n  Dilation: ", dilRand[i3, 0, i4], " | ", dilRand[i3, 1, i4],
+                                            "Leverage scores gap: ", levRand[i3, i4])
+                                    print("\n Time to sketch ", t_rkw, " seconds\n")
+                        if rank == 0:
+                            tag = rkw_tag(RKW_FACTORS[i_f]) + '_s' + str(s)
+                            appendOrCreate(dataHereLev, tag, levRand)
+                            appendOrCreate(dataHereDil, tag, dilRand)
+                            appendOrCreate(dataHereTime, tag, timeRand)
+            if rank == 0:
                 saveFiles(dataDil, fNameDil)
                 saveFiles(dataLev, fNameLev)
                 saveFiles(dataTime, fNameTime)

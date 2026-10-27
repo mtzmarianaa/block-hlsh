@@ -19,6 +19,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 import json
 from src.block_hlsh.utils import colorFader, colorFader3
+from src.block_hlsh.hlsh import rkw_tag
 from numpy.linalg import norm
 
 m = 2**16
@@ -37,7 +38,8 @@ nl = len(ls)
 ss = dataEmbedding["ss"]
 ns = len(ss)
 nExp = dataEmbedding["nExp"]
-ps = list(dataEmbedding.keys())[4:]
+ps = [k for k in dataEmbedding.keys() if k.isdigit()] # Numbers of processors (the other keys are metadata)
+rkwFactors = dataEmbedding.get("rkw_factors", []) # 1D-rkw nRounds = factor * r * log(r)
 SA = np.array(dataEmbedding["1"]["SA"]) # Exact singular values of the matrix
 n = len(SA)
 
@@ -395,3 +397,31 @@ plt.savefig(pathPlots + matName + "_times_s" + str(ss[si])  + ".png" )
 # plt.ylabel("$\sigma_{i}(\Omega A)$")
 # plt.legend()
 # plt.savefig(pathPlots + matName + "_ZOOM2GaussianSketchedSigma.png" )
+
+
+# 1D-rkw: for each p, point wise error of the singular values for every nRounds (light to dark
+# purple), c-hrht with the same l and s for reference (fix l = ls[0], s = ss[si_rkw])
+si_rkw = 0
+colsRkw = plt.cm.Purples(np.linspace(0.45, 0.95, max(len(rkwFactors), 1)))
+for pi in range(len(ps)):
+    p = ps[pi]
+    l = ls[0]
+    if not any("Sigma " + str(l) + " " + rkw_tag(f) in dataEmbedding[p] for f in rkwFactors):
+        continue
+    plt.figure()
+    pltF(ind, np.abs(meanSigmas[pi, 0, si_rkw, :] - SA)/SA, c = "black", linewidth = 0.8, linestyle = "--",
+         label = "c-hrht l = " + str(l) + " s = " + str(ss[si_rkw]) )
+    for i_f, f in enumerate(rkwFactors):
+        keyRkw = "Sigma " + str(l) + " " + rkw_tag(f)
+        if keyRkw not in dataEmbedding[p]:
+            continue
+        meanRkw = np.mean( np.array(dataEmbedding[p][keyRkw])[:, si_rkw, :], axis = 0 )
+        pltF(ind, np.abs(meanRkw - SA)/SA, c = colsRkw[i_f], linewidth = 0.8,
+             label = "rkw " + str(f) + " $r \\log r$, l = " + str(l) + " s = " + str(ss[si_rkw]) )
+    plt.title("Errors in singular values, 1D-rkw, p = " + str(p))
+    plt.xlabel("i")
+    plt.ylabel("$|\\sigma_{i}(\\Omega A) - \\sigma_{i}(A)| / \\sigma_{i}(A)$")
+    plt.legend()
+    if ylog:
+        plt.yscale('log')
+    plt.savefig(pathPlots + matName + "_MeanErrorsSigma_rkw_p"+str(p) + ".png" )

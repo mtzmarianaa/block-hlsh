@@ -271,11 +271,11 @@ static std::vector<double> gaussian_dist(
 }
 
 // c-HRHT with distributed A.
-// Each rank applies rand_hadamard to a copy of A_local, sums to rank 0,
+// Each rank applies D~ H D (rand_hadamard_dhd) to a copy of A_local, sums to rank 0,
 // then rank 0 applies sparse sketch S (l x m_local) to get final sketch.
 static std::vector<double> c_hrht_dist(
     const double* A_local, int m_local, int n,
-    int l, int zeta, int rot_level, MPI_Comm comm,
+    int l, int zeta, MPI_Comm comm,
     uint64_t seed_local, uint64_t seed_global, double* timing) {
 
     int rank;
@@ -283,10 +283,9 @@ static std::vector<double> c_hrht_dist(
 
     const double t0 = wtime();
 
-    // Copy + apply rand_hadamard (fwht_cols on m_local dimension)
+    // Copy + apply D~ H D (fwht_cols on m_local dimension)
     std::vector<double> A_copy(A_local, A_local + m_local * n);
-    rand_hadamard(A_copy.data(), m_local, n,
-                  seed_local + (uint64_t)rank, rot_level);
+    rand_hadamard_dhd(A_copy.data(), m_local, n, seed_local + (uint64_t)rank);
 
     // Reduce to rank 0
     std::vector<double> A_had;
@@ -309,7 +308,7 @@ static std::vector<double> c_hrht_dist(
 }
 
 // bd-HRHT with distributed A.
-// Each rank applies plain HD (rot_level=0) to a copy of A_local and applies
+// Each rank applies H D1 to a copy of A_local and applies
 // its own l-row block of the sparse sketch, then sums to rank 0.
 static std::vector<double> bd_hrht_dist(
     const double* A_local, int m_local, int n,
@@ -324,7 +323,7 @@ static std::vector<double> bd_hrht_dist(
     // Copy + apply plain HD
     std::vector<double> A_copy(A_local, A_local + m_local * n);
     rand_hadamard(A_copy.data(), m_local, n,
-                  seed_local + (uint64_t)rank, /*rot_level=*/0);
+                  seed_local + (uint64_t)rank);
 
     // Each rank applies its own full (l x m_local) sparse sketch to its block
     std::vector<double> SA_local(l * n, 0.0);
@@ -419,14 +418,13 @@ int main(int argc, char** argv) {
         ? std::vector<int>{256, 512, 1024}
         : std::vector<int>{100, 250, 500, 1000, 2000};
 
-    // Methods: {name, rot_level (c_hrht only), s (zeta, -1 = gaussian)}
-    struct Method { std::string name; int rot; int s; };
+    // Methods: {name, s (zeta, -1 = gaussian)}
+    struct Method { std::string name; int s; };
     const std::vector<Method> methods = {
-        {"gaussian",  -1, -1},
-        {"c_hrht",     0,  4}, {"c_hrht",  0,  8}, {"c_hrht",  0, 16},
-        {"c_hrht",     4,  4}, {"c_hrht",  4,  8}, {"c_hrht",  4, 16},
-        {"bd_hrht",   -1,  4}, {"bd_hrht", -1,  8}, {"bd_hrht", -1, 16},
-        {"sparse",    -1,  4}, {"sparse",  -1,  8}, {"sparse",  -1, 16},
+        {"gaussian", -1},
+        {"c_hrht",    4}, {"c_hrht",  8}, {"c_hrht", 16},
+        {"bd_hrht",   4}, {"bd_hrht", 8}, {"bd_hrht", 16},
+        {"sparse",    4}, {"sparse",  8}, {"sparse", 16},
     };
 
     // ── JSON accumulation (rank 0 only) ──────────────────────────────────────
@@ -523,7 +521,7 @@ int main(int argc, char** argv) {
                                                    l, MPI_COMM_WORLD, 99901ULL, &t_sketch);
                             } else if (M.name == "c_hrht") {
                                 SA = c_hrht_dist(A_local.data(), m_local, n,
-                                                  l, M.s, M.rot, MPI_COMM_WORLD,
+                                                  l, M.s, MPI_COMM_WORLD,
                                                   166297ULL, 257ULL, &t_sketch);
                             } else if (M.name == "bd_hrht") {
                                 SA = bd_hrht_dist(A_local.data(), m_local, n,
@@ -551,7 +549,6 @@ int main(int argc, char** argv) {
                         if (rank == 0) {
                             // Build method label
                             std::string label = M.name;
-                            if (M.rot >= 0) label += "_rot" + std::to_string(M.rot);
                             if (M.s   > 0)  label += "_s"   + std::to_string(M.s);
 
                             std::printf("    %-22s l=%4d k=%3d  "
@@ -583,7 +580,6 @@ int main(int argc, char** argv) {
                             ji("l", l);         json << ",";
                             js("method", label); json << ",";
                             ji("s", M.s);       json << ",";
-                            ji("rot", M.rot);   json << ",";
                             jd("norm_F", norm_F); json << ",";
                             jd("norm_2", norm_2); json << ",";
                             jd("err_opt_F", err_opt_F); json << ",";

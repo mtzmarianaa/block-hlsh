@@ -5,7 +5,6 @@
 #include <cstring>
 #include <random>
 #include <vector>
-#include <algorithm>
 
 // ── rand_givens ───────────────────────────────────────────────────────────────
 void rand_givens(double* A, int m, int n, uint64_t seed) noexcept {
@@ -16,8 +15,8 @@ void rand_givens(double* A, int m, int n, uint64_t seed) noexcept {
         const double theta = angle(rng);
         const double c = std::cos(theta);
         const double s = std::sin(theta);
-        double* ra = A + i * n;
-        double* rb = A + (i + 1) * n;
+        double* ra = A + static_cast<size_t>(i) * n;
+        double* rb = A + static_cast<size_t>(i + 1) * n;
         for (int j = 0; j < n; j++) {
             const double a = ra[j], b = rb[j];
             ra[j] =  c * a + s * b;
@@ -36,33 +35,115 @@ void mix_rows(double* A, int m, int n, uint64_t seed) {
         std::uniform_int_distribution<int> pick(0, i);
         const int j = pick(rng);
         if (i != j) {
-            std::memcpy(tmp.data(),    A + i * n, n * sizeof(double));
-            std::memcpy(A + i * n,     A + j * n, n * sizeof(double));
-            std::memcpy(A + j * n,     tmp.data(), n * sizeof(double));
+            double* ri = A + static_cast<size_t>(i) * n;
+            double* rj = A + static_cast<size_t>(j) * n;
+            std::memcpy(tmp.data(), ri,         n * sizeof(double));
+            std::memcpy(ri,         rj,         n * sizeof(double));
+            std::memcpy(rj,         tmp.data(), n * sizeof(double));
         }
     }
 }
 
+// ── rand_sign_flip ────────────────────────────────────────────────────────────
+void rand_sign_flip(double* A, int m, int n, uint64_t seed) noexcept {
+    std::mt19937_64 rng(seed);
+    std::uniform_real_distribution<double> coin(0.0, 1.0);
+
+    for (int i = 0; i < m; i++) {
+        const double d = (coin(rng) < 0.5) ? 1.0 : -1.0;
+        double* row = A + static_cast<size_t>(i) * n;
+        for (int j = 0; j < n; j++) row[j] *= d;
+    }
+}
+
+// ── kac_step ──────────────────────────────────────────────────────────────────
+void kac_step(double* A, int m, int n, uint64_t seed) noexcept {
+    if (m < 2) return;
+
+    std::mt19937_64 rng(seed);
+    std::uniform_int_distribution<int> pick(0, m - 1);
+
+    // rng.choice(r, 2, replace=False): two DISTINCT rows.
+    const int i = pick(rng);
+    int j = pick(rng);
+    while (j == i) j = pick(rng);
+
+    std::uniform_real_distribution<double> angle(0.0, 2.0 * M_PI);
+    const double theta = angle(rng);
+    const double c = std::cos(theta);
+    const double s = std::sin(theta);
+
+    // Python's kac_apply uses the opposite sign convention to applyGivens:
+    //   Bi[i] = c*Mi - s*Mj ;  Bi[j] = s*Mi + c*Mj
+    double* ri = A + static_cast<size_t>(i) * n;
+    double* rj = A + static_cast<size_t>(j) * n;
+    for (int k = 0; k < n; k++) {
+        const double a = ri[k], b = rj[k];
+        ri[k] = c * a - s * b;
+        rj[k] = s * a + c * b;
+    }
+}
+
+// ── rotation_rounds ───────────────────────────────────────────────────────────
+void rotation_rounds(double* A, int m, int n, uint64_t seed,
+                     int n_rounds, Mixing mixing) {
+    if (n_rounds <= 0) return;
+
+    switch (mixing) {
+        case Mixing::Givens:
+            // randGivens: nRounds rounds of applyGivens + mixRows, with the
+            // same +1000k / +100k seed offsets Python uses.
+            for (int k = 0; k < n_rounds; k++) {
+                rand_givens(A, m, n, seed + static_cast<uint64_t>(1000) * k);
+                mix_rows   (A, m, n, seed + static_cast<uint64_t>(100)  * k);
+            }
+            break;
+
+        case Mixing::Kac:
+            // randKac: nRounds calls of kac_apply(..., nSteps=1, ...), each
+            // reseeded at seedLocal + 1000k.  One row pair moves per step, so
+            // mixing the full m rows needs n_rounds = O(m log m).
+            for (int k = 0; k < n_rounds; k++)
+                kac_step(A, m, n, seed + static_cast<uint64_t>(1000) * k);
+            break;
+
+        case Mixing::SignFlip:
+            // randSignFlip carries no rotations.
+            break;
+    }
+}
+
+// ── apply_mixing ──────────────────────────────────────────────────────────────
+void apply_mixing(double* A, int m, int n, uint64_t seed,
+                  int n_rounds, Mixing mixing) {
+    // randGivens and randSignFlip both open with the Rademacher D1;
+    // randKac does not.
+    if (mixing != Mixing::Kac) rand_sign_flip(A, m, n, seed);
+    rotation_rounds(A, m, n, seed, n_rounds, mixing);
+}
+
 // ── rand_hadamard ─────────────────────────────────────────────────────────────
-void rand_hadamard(double* A, int m, int n, uint64_t seed, int rot_level) noexcept {
-    // Step 1: apply diagonal Rademacher D (independent random ±1 per row)
-    {
-        std::mt19937_64 rng(seed);
-        std::uniform_real_distribution<double> coin(0.0, 1.0);
-        for (int i = 0; i < m; i++) {
-            const double d = (coin(rng) < 0.5) ? 1.0 : -1.0;
-            double* row = A + i * n;
-            for (int j = 0; j < n; j++) row[j] *= d;
-        }
-    }
+void rand_hadamard(double* A, int m, int n, uint64_t seed) {
+    // Step 1: Rademacher D1
+    rand_sign_flip(A, m, n, seed);
 
-    // Step 2: rot_level/2 rounds of (Givens + row permutation)
-    for (int k = 0; k < rot_level / 2; k++) {
-        rand_givens(A, m, n, seed + static_cast<uint64_t>(1000) * k);
-        mix_rows(A, m, n, seed + static_cast<uint64_t>(100) * k);
-    }
-
-    // Step 3: scaled Walsh-Hadamard transform  (1/sqrt(m)) * H * A
+    // Step 2: scaled Walsh-Hadamard transform  (1/sqrt(m)) * H * A
     fwht_cols_inplace(A, m, n);
+    scale_matrix(A, m, n, 1.0 / std::sqrt(static_cast<double>(m)));
+}
+
+// ── rand_kac ──────────────────────────────────────────────────────────────────
+void rand_kac(double* A, int m, int n, uint64_t seed, int n_rounds) {
+    rotation_rounds(A, m, n, seed, n_rounds, Mixing::Kac);
+}
+
+// ── rand_hadamard_dhd ─────────────────────────────────────────────────────────
+void rand_hadamard_dhd(double* A, int m, int n, uint64_t seed) {
+    // Signs of D, unscaled H, signs of D~ (Python's randHadamardDHD offsets)
+    rand_sign_flip(A, m, n, seed);
+    fwht_cols_inplace(A, m, n);
+    rand_sign_flip(A, m, n, seed + static_cast<uint64_t>(2904192));
+
+    // Orthogonal scaling of H
     scale_matrix(A, m, n, 1.0 / std::sqrt(static_cast<double>(m)));
 }

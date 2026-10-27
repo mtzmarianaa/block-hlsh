@@ -25,9 +25,9 @@ import numpy as np
 import matplotlib.pyplot as plt
 import json
 from src.block_hlsh.utils import wesAndersonColors
+from src.block_hlsh.hlsh import rkw_tag
 
 typeErr = 'fro'
-rL_s_toUse = ['rL0_s1', 'rL0_s4', 'rL4_s1', 'rL4_s4'] # Please select only 4
 s_toUse = ['s1', 's4'] # Select only 2
 ps = ['p8'] # Number of processors to use
 threshold_fr = 1e2
@@ -75,10 +75,12 @@ for i in range(len(matNames)):
 
 
 # Histogram for errors in the randSVD (one histogram per sketching type)
-errs_bhlsh = [ [], [], [], [] ]
+errs_bhlsh = [[], []]
 errs_bd_hrht = [[], []]
 errs_sparseStack = [[], []]
 errs_gaussian = []
+errs_rkw = {} # 1D-rkw: (nRounds factor, s) -> list of error ratios
+rkwFactors = [] # nRounds = factor * r * log(r), read from the data
 
 if typeErr == 'fro':
     iErr = 1
@@ -96,10 +98,10 @@ for i0 in range(len(matNames)):
             mName = keysMats[i1] # Name of the matrix
             errs_SVD = np.array(data_errSVD['tests']['bhlsh'][mName]['SVD'])[iErr, :]
             errs_SVD[errs_SVD <= 1e-14] = 1e-14
-            for i2 in range(len(rL_s_toUse)):
-                # Iterate through the rotation level + sparsity we want in bhlsh
-                rLs = rL_s_toUse[i2] 
-                errs = np.array( data_errSVD['tests']['bhlsh'][mName]['p8'][rLs] )
+            for i2 in range(len(s_toUse)):
+                # Iterate through the sparsity we want in bhlsh
+                s = s_toUse[i2] 
+                errs = np.array( data_errSVD['tests']['bhlsh'][mName]['p8'][s] )
                 errs[errs <= 1e-14] = 1e-14
                 for i3 in range(errs.shape[0]):
                     # Iterate through the number of experiments done, append them individually
@@ -117,7 +119,7 @@ for i0 in range(len(matNames)):
             errs_SVD = np.array(data_errSVD['tests']['bd-hrht'][mName]['SVD'])[iErr, :]
             errs_SVD[errs_SVD <= 1e-14] = 1e-14
             for i2 in range(len(s_toUse)):
-                # Iterate through the rotation level + sparsity we want in bd-hrht
+                # Iterate through the sparsity we want in bd-hrht
                 s = s_toUse[i2] 
                 errs = np.array( data_errSVD['tests']['bd-hrht'][mName]['p8'][s] )
                 errs[errs <= 1e-14] = 1e-14
@@ -137,7 +139,7 @@ for i0 in range(len(matNames)):
             errs_SVD = np.array(data_errSVD['tests']['sparseStack'][mName]['SVD'])[iErr, :]
             errs_SVD[errs_SVD <= 1e-14] = 1e-14
             for i2 in range(len(s_toUse)):
-                # Iterate through the rotation level + sparsity we want in sparseStack
+                # Iterate through the sparsity we want in sparseStack
                 s = s_toUse[i2] 
                 errs = np.array( data_errSVD['tests']['sparseStack'][mName]['p8'][s] )
                 errs[errs <= 1e-14] = 1e-14
@@ -156,7 +158,6 @@ for i0 in range(len(matNames)):
             mName = keysMats[i1] # Name of the matrix
             errs_SVD = np.array(data_errSVD['tests']['gaussian'][mName]['SVD'])[iErr, :]
             errs_SVD[errs_SVD <= 1e-14] = 1e-14
-            # Iterate through the rotation level + sparsity we want in gaussian
             errs = np.array( data_errSVD['tests']['gaussian'][mName]['p8'] )
             errs[errs <= 1e-14] = 1e-14
             for i3 in range(errs.shape[0]):
@@ -167,6 +168,34 @@ for i0 in range(len(matNames)):
                 fr = fr - shift
                 errs_gaussian = errs_gaussian + (fr[fr <= threshold_fr]).tolist() 
 
+    if 'rkw' in data_errSVD['tests'].keys() and 'rkw_factors' in data_errSVD:
+        # These experiments were done with 1D-rkw, one result per nRounds factor
+        rkwFactors = data_errSVD['rkw_factors']
+        keysMats = list( data_errSVD['tests']['rkw'].keys() )
+        for i1 in range( len(keysMats) ):
+            # Iterate through the different matrices we tested on
+            mName = keysMats[i1] # Name of the matrix
+            dataMat = data_errSVD['tests']['rkw'][mName]
+            if 'p8' not in dataMat:
+                continue
+            errs_SVD = np.array(dataMat['SVD'])[iErr, :]
+            errs_SVD[errs_SVD <= 1e-14] = 1e-14
+            for s in s_toUse:
+                for f in rkwFactors:
+                    # Iterate through the sparsity and number of rotations we want in 1D-rkw
+                    tag = rkw_tag(f) + '_' + s
+                    if tag not in dataMat['p8']:
+                        continue
+                    errs = np.array( dataMat['p8'][tag] )
+                    errs[errs <= 1e-14] = 1e-14
+                    for i3 in range(errs.shape[0]):
+                        # Iterate through the number of experiments done, append them individually
+                        errs_nExp = errs[i3, iErr, :]
+                        fr = errs_nExp/errs_SVD
+                        fr[ fr < 1 ] = 1
+                        fr = fr - shift
+                        errs_rkw[(f, s)] = errs_rkw.get((f, s), []) + (fr[fr <= threshold_fr]).tolist()
+
 ###################
 # Plot the histograms
 # BHLSH
@@ -174,33 +203,35 @@ plt.figure()
 plt.hist( errs_bhlsh[0], 100, range = [0, 3], color = cWA[21] )
 plt.ylabel('Counts')
 if shift > 0:
-    plt.xlabel('Ratio rSVD/SVD - '+ str(shift) + ' error, bhlsh rL = 0, s = 1')
+    plt.xlabel('Ratio rSVD/SVD - '+ str(shift) + ' error, bhlsh, s = 1')
 else:
-    plt.xlabel('Ratio rSVD/SVD error, bhlsh rL = 0, s = 1')
+    plt.xlabel('Ratio rSVD/SVD error, bhlsh, s = 1')
 
 plt.figure()
 plt.hist( errs_bhlsh[1], 100, range = [0, 3], color = cWA[21] )
 plt.ylabel('Counts')
 if shift > 0:
-    plt.xlabel('Ratio rSVD/SVD - '+ str(shift) + ' error, bhlsh rL = 0, s = 4')
+    plt.xlabel('Ratio rSVD/SVD - '+ str(shift) + ' error, bhlsh, s = 4')
 else:
-    plt.xlabel('Ratio rSVD/SVD error, bhlsh rL = 0, s = 4')
+    plt.xlabel('Ratio rSVD/SVD error, bhlsh, s = 4')
 
-plt.figure()
-plt.hist( errs_bhlsh[2], 100, range = [0, 3], color = cWA[21] )
-plt.ylabel('Counts')
-if shift > 0:
-    plt.xlabel('Ratio rSVD/SVD - '+ str(shift) + ' error, bhlsh rL = 4, s = 1')
-else:
-    plt.xlabel('Ratio rSVD/SVD error, bhlsh rL = 4, s = 1')
 
-plt.figure()
-plt.hist( errs_bhlsh[3], 100, range = [0, 3], color = cWA[21] )
-plt.ylabel('Counts')
-if shift > 0:
-    plt.xlabel('Ratio rSVD/SVD - '+ str(shift) + ' error, bhlsh rL = 4, s = 4')
-else:
-    plt.xlabel('Ratio rSVD/SVD error, bhlsh rL = 4, s = 4')
+# 1D-rkw, one figure per s with one histogram per nRounds (light to dark purple)
+rkwCols = plt.cm.Purples(np.linspace(0.45, 0.95, max(len(rkwFactors), 1)))
+for s in s_toUse:
+    if not any((f, s) in errs_rkw for f in rkwFactors):
+        continue
+    plt.figure()
+    for i_f, f in enumerate(rkwFactors):
+        if (f, s) in errs_rkw:
+            plt.hist( errs_rkw[(f, s)], 100, range = [0, 3], histtype = 'step', linewidth = 1.5,
+                      color = rkwCols[i_f], label = 'nRounds = ' + str(f) + ' r log r' )
+    plt.ylabel('Counts')
+    plt.legend()
+    if shift > 0:
+        plt.xlabel('Ratio rSVD/SVD - '+ str(shift) + ' error, rkw, s = ' + s[1:])
+    else:
+        plt.xlabel('Ratio rSVD/SVD error, rkw, s = ' + s[1:])
 
 
 # bd_hrht

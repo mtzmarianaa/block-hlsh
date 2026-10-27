@@ -1,5 +1,6 @@
-# We test the sketch and solve relative Frobenius and 2 errors
-# we test this least squares set up with different sketching matrices
+# We plot the sketch and solve residuals norm(A @ x_sketch - b) (or their ratio to the optimal
+# residual norm(A @ x_exact - b)) for the least squares problems of sketchsolve_test.py,
+# for different sketching matrices, sketch dimensions l and numbers of processors p
 
 #### PLOTTING SCRIPT
 
@@ -23,217 +24,223 @@ pathPlots += "Documents-MarianasMacBookPro/EPFL/Block HRHT/Figures/SketchSolve/"
 import numpy as np
 import matplotlib.pyplot as plt
 import json
-from src.block_hlsh.utils import wesAndersonColors
+from src.block_hlsh.utils import darjeeling
+from src.block_hlsh.hlsh import rkw_tag, RKW_FACTORS
 
-typeErr = 1 # 0 for 2 norm, 1 for Frobenius norm
-cWA = wesAndersonColors()
-sketchesToConsider = ['bhlsh', 'bd-hrht', 'sparseStack', 'gaussian'] # Which sketches we want to plot
-nSketches = len(sketchesToConsider)
-size = 4
-p = 'p' + str(size) # Pick the number of processors to consider
-# tags_sketches = [ ['rL0_s1', 'rL8_s2', 'rL16_s4'], ['s1', 's2', 's4' ], ['s1', 's2', 's4'] ] # Which exact sketching matrices to plot
-# labels = [ 'bhlsh rL0 s1', 'bhlsh rL8 s2', 'bhlsh rL16 s4', 
-#           'bd-hrht s1', 'bd-hrht s2', 'bd-hrht s4',
-#           'ss s1', 'ss s2', 'ss s4',
-#           'guassian']
-# labels_empty = [ '', '', '', 
-#           '', '', '',
-#           '', '', '',
-#           '']
-tags_sketches = [ ['rL16_s4'], ['s4' ], ['s4'] ] # Which exact sketching matrices to plot
-labels = [ 'bhlsh rL16 s4', 
-          'bd-hrht s4',
-          'ss s4',
-          'guassian']
-labels_empty = [ '',
-          '',
-          '',
-          '']
-
-# Read data
-filePathIn = "./data/SketchSolve/sketchSolve_errs.json"
-with open(filePathIn, 'r') as f:
-    data = json.load(f)
-f.close()
-
-data['matsA'] = [0, 1, 2, 3] # Just consider the first four matrices
-# One plot per test matrix (x axis of subplots) and per sketching dimension (y axis of subplots)
-nTestMatrix = len(data['matsA'])
-sketchDims = [1, 2, 3, 4, 5, 6, 7] # Which ones from  k_fracs = [1, 1.05, 1.1, 1.5, 2, 3, 4, 5]
-nSketchDims = len(sketchDims)
-# x_max_displays = [30, 6, 4, 2.2, 1.8, 1.5, 1.35, 1.35, 1.3]
-x_max_displays = [12, 6, 2, 1.7, 1.5, 1.35, 1.35, 1.3]
-# x_max_displays = [10, 5, 5, 5, 5, 5, 5, 5, 5]
-# y_pos = [ [0, 1, 2], [3, 4, 5], [6, 7, 8], [9] ] # Positions for the errorbarsc
-y_pos = [ [0], [1], [2], [3] ]
-cWA_list = [ [cWA[20], cWA[21], cWA[22] ], [cWA[23], cWA[25], cWA[26] ], [cWA[10], cWA[11], cWA[12] ] ]
-cWA_gauss = cWA[0]
-
-# Data is organized as [ #exp, 2norm/fro, l ]
-
-fig, axs = plt.subplots(nTestMatrix, nSketchDims, figsize = (20, 10))
-
-# Plots for bhlsh, bd-hrht, sparseStack
-for i0 in range(nSketches-1):
-    sketch = sketchesToConsider[i0] # Pick the sketch we want to plot
-    kM = list( data['tests'][sketch].keys() )
-    tags_this_sketch = tags_sketches[i0] # Meta data for the sketch (rotation level and/or sparsity)
-    cols_this_sketch = cWA_list[i0] # colors for the sketch
-    y_pos_this_sketch = y_pos[i0]
-    for i1 in range(nTestMatrix):
-        nMat = kM[i1] # Pick the experiment
-        dataThisSketchMatrix = data['tests'][sketch][nMat][p] # Data for this sketch and this test matrix
-        for i2 in range(len(tags_this_sketch)):
-            tag = tags_this_sketch[i2] # Pick the tag for this sketching matrix
-            col = cols_this_sketch[i2] # Pick the color for this sketching matrix
-            y = y_pos_this_sketch[i2] # Pick the y position for this sketching matrix
-            errs_SketchSolve = np.array( dataThisSketchMatrix[tag] )
-            errs_SketchSolve_median = np.median(errs_SketchSolve, axis = 0)
-            errs_SketchSolve_low, errs_SketchSolve_high = np.percentile(errs_SketchSolve, [25, 75], axis = 0)
-            for i3 in range(nSketchDims):
-                center = errs_SketchSolve_median[typeErr, sketchDims[i3]]
-                low = errs_SketchSolve_low[typeErr, sketchDims[i3]]
-                high = errs_SketchSolve_high[typeErr, sketchDims[i3]]
-                x_max_display = x_max_displays[i3]
-                if center > x_max_display:
-                    # Center if off-page
-                    axs[i1, i3].annotate("", xy=(x_max_display, y), xytext=(x_max_display - 0.03, y),
-                                arrowprops=dict(arrowstyle="-|>", color = col, lw = 2) )
-                    continue
-                axs[i1, i3].errorbar( center, y, xerr = [[low], [high]],
-                                     fmt = 'o', color =  col, ecolor = col,
-                                     elinewidth=2, capsize=4, markersize=7, zorder=3)
-                if high > x_max_display:
-                    # High is off-page
-                    axs[i1, i3].annotate("", xy=(x_max_display, y), xytext=(x_max_display - 0.03, y),
-                                arrowprops=dict(arrowstyle="-|>", color = col, lw = 2) )
-                    
-# Plots for Gaussian
-sketch = sketchesToConsider[nSketches-1] # Pick the sketch we want to plot
-kM = list( data['tests'][sketch].keys() )
-y = y_pos[nSketches-1][0] # Pick the y position for this sketching matrix
-for i1 in range(nTestMatrix):
-    nMat = kM[i1] # Pick the experiment
-    errs_SketchSolve = data['tests'][sketch][nMat][p] # Data for this sketch and this test matrix
-    errs_SketchSolve_median = np.median(errs_SketchSolve, axis = 0)
-    errs_SketchSolve_low, errs_SketchSolve_high = np.percentile(errs_SketchSolve, [25, 75], axis = 0)
-    for i3 in range(nSketchDims):
-        center = errs_SketchSolve_median[typeErr, sketchDims[i3]]
-        low = errs_SketchSolve_low[typeErr, sketchDims[i3]]
-        high = errs_SketchSolve_high[typeErr, sketchDims[i3]]
-        x_max_display = x_max_displays[i3]
-        if center > x_max_display:
-            # Center if off-page
-            axs[i1, i3].annotate("", xy=(x_max_display, y), xytext=(x_max_display - 0.03, y),
-                        arrowprops=dict(arrowstyle="-|>", color = cWA_gauss, lw = 2) )
-            continue
-        axs[i1, i3].errorbar( center, y, xerr = [[low], [high]],
-                            fmt = 'o', color =  cWA_gauss, ecolor = cWA_gauss,
-                            elinewidth=2, capsize=4, markersize=7, zorder=3)
-        if high > x_max_display:
-            # High is off-page
-            axs[i1, i3].annotate("", xy=(x_max_display, y), xytext=(x_max_display - 0.03, y),
-                        arrowprops=dict(arrowstyle="-|>", color = cWA_gauss, lw = 2) )
-                    
-# Format
-for i1 in range(nTestMatrix):
-    for i3 in range(nSketchDims):
-        x_max_display = x_max_displays[i3]
-        axs[i1, i3].set_yticks( [y for ys in y_pos for y in ys] )
-        if (i3 == 0):
-            axs[i1, i3].set_yticklabels(labels)
-        else:
-            axs[i1, i3].set_yticklabels(labels_empty)
-        # axs[i1, i3].set_xlim(1.00, x_max_display)
-        axs[i1, i3].set_xlim(1.00, x_max_display)
-        axs[i1, i3].spines[["top", "right"]].set_visible(False)
-
-# Row titles
-rowsTitles = ['Mat 1', 'Mat 2', 'Mat 3', 'Mat 4']
-for ax, rowsT in zip(axs[:, 0], rowsTitles):
-    ax.set_ylabel(rowsT, fontsize = 18)
-
-# Column titles
-n = data['sizesA'][0][1]
-colsTitles = [ 'l = ' + str( size*round( (data['k_fracs'][i]*n)/size ) ) for i in sketchDims]
-for ax, colsT in zip(axs[0, :], colsTitles):
-    ax.set_title(colsT, fontsize = 18)
+# TeX fonts in every figure (as in injection_dilation_plot.py)
+plt.rcParams.update({ 'text.usetex': True, 'font.family': 'serif', 'font.serif': ['Computer Modern Roman'] })
+# Faint grid lines (drawn below the data), use ax.grid(True, **gridKw)
+gridKw = dict(color = '#C9C9C9', linewidth = 0.75)
+os.makedirs(pathPlots, exist_ok = True)
 
 
-# Second figure: same grid of subplots but stacking the histograms of the errors
-# instead of the medians with error bars
+####### PARAMETERS
 
+# Test matrices (A and rhs) to plot, as saved by sketchsolve_test.py
+matKeys = ['A17m131072n512b-1', 'V1m131072n512b-1', 'V1m131072n512b3', 'V0m131072n512b-2']
+matTitles = ['Gaussian $A$, $b = Ax_{*} + e_{6}$',
+             'Mixed rows of identity A, $b = Ax_{*} + e_{6}$',
+             'Mixed rows of identity A, $b = e_6$',
+             'Identity and block of zeros A, $b = Ax_{*} + e_{m}$']
+ps = ['p1', 'p2', 'p4', 'p8']
+plotAbsRes = True # Residual vs l figures. True: residual norm(A @ x_sketch - b), False: ratio to the optimal residual
+pctBand = [10, 90] # Percentiles of the experiments shown as bands / error bars
+ylims = [ [5*1e-7, 1e-3], [5*1e-7, 1e-3], [1, 1e2], [5*1e-7, 1e-4] ]
+
+# Error bar and histogram grids (residual ratios): one row per test matrix, one column per sketch dimension
+pGrid = 'p4'                       # Number of processors
+sketchDims = [1, 2, 3, 4, 5, 6, 7] # Indices into data['k_fracs']
+x_max_displays = None # Right x limit of each column (larger values get an arrow), e.g. [12, 6, 2, 1.7, 1.5, 1.35, 1.35].
+                      # None: from the data
 nBins = 150
 hist_height = 0.8 # Height of the tallest bin, spacing between y positions is 1
 
-fig2, axs2 = plt.subplots(nTestMatrix, nSketchDims, figsize = (20, 10))
 
-# Histograms for bhlsh, bd-hrht, sparseStack
-for i0 in range(nSketches-1):
-    sketch = sketchesToConsider[i0] # Pick the sketch we want to plot
-    kM = list( data['tests'][sketch].keys() )
-    tags_this_sketch = tags_sketches[i0] # Meta data for the sketch (rotation level and/or sparsity)
-    cols_this_sketch = cWA_list[i0] # colors for the sketch
-    y_pos_this_sketch = y_pos[i0]
-    for i1 in range(nTestMatrix):
-        nMat = kM[i1] # Pick the experiment
-        dataThisSketchMatrix = data['tests'][sketch][nMat][p] # Data for this sketch and this test matrix
-        for i2 in range(len(tags_this_sketch)):
-            tag = tags_this_sketch[i2] # Pick the tag for this sketching matrix
-            col = cols_this_sketch[i2] # Pick the color for this sketching matrix
-            y = y_pos_this_sketch[i2] # Pick the y position for this sketching matrix
-            errs_SketchSolve = np.array( dataThisSketchMatrix[tag] )
-            for i3 in range(nSketchDims):
-                errsThisDim = errs_SketchSolve[:, typeErr, sketchDims[i3]]
-                x_max_display = x_max_displays[i3]
-                counts, binEdges = np.histogram( errsThisDim, bins = nBins, range = (0.0, x_max_display) )
-                if counts.max() > 0:
-                    heights = hist_height*counts/counts.max()
-                    axs2[i1, i3].stairs( y + heights, binEdges, baseline = y, fill = True,
-                                        color = col, alpha = 0.8, zorder = 3)
-                if errsThisDim.max() > x_max_display:
-                    # Part of the histogram is off-page
-                    axs2[i1, i3].annotate("", xy=(x_max_display, y), xytext=(x_max_display - 0.03, y),
-                                arrowprops=dict(arrowstyle="-|>", color = col, lw = 2) )
+####### READ DATA
 
-# Histograms for Gaussian
-sketch = sketchesToConsider[nSketches-1] # Pick the sketch we want to plot
-kM = list( data['tests'][sketch].keys() )
-y = y_pos[nSketches-1][0] # Pick the y position for this sketching matrix
-for i1 in range(nTestMatrix):
-    nMat = kM[i1] # Pick the experiment
-    errs_SketchSolve = np.array( data['tests'][sketch][nMat][p] ) # Data for this sketch and this test matrix
-    for i3 in range(nSketchDims):
-        errsThisDim = errs_SketchSolve[:, typeErr, sketchDims[i3]]
-        x_max_display = x_max_displays[i3]
-        counts, binEdges = np.histogram( errsThisDim, bins = nBins, range = (0.0, x_max_display) )
-        if counts.max() > 0:
-            heights = hist_height*counts/counts.max()
-            axs2[i1, i3].stairs( y + heights, binEdges, baseline = y, fill = True,
-                                color = cWA_gauss, alpha = 0.8, zorder = 3)
-        if errsThisDim.max() > x_max_display:
-            # Part of the histogram is off-page
-            axs2[i1, i3].annotate("", xy=(x_max_display, y), xytext=(x_max_display - 0.03, y),
-                        arrowprops=dict(arrowstyle="-|>", color = cWA_gauss, lw = 2) )
+filePathIn = "./data/SketchSolve/sketchSolve_errs.json"
+with open(filePathIn, 'r') as f:
+    data = json.load(f)
 
-# Format
-for i1 in range(nTestMatrix):
-    for i3 in range(nSketchDims):
-        x_max_display = x_max_displays[i3]
-        axs2[i1, i3].set_yticks( [y for ys in y_pos for y in ys] )
-        if (i3 == 0):
-            axs2[i1, i3].set_yticklabels(labels)
-        else:
-            axs2[i1, i3].set_yticklabels(labels_empty)
-        axs2[i1, i3].set_xlim(1.00, x_max_display)
-        axs2[i1, i3].spines[["top", "right"]].set_visible(False)
+nRes = data['sizesA'][0][1]
 
-# Row titles
-for ax, rowsT in zip(axs2[:, 0], rowsTitles):
-    ax.set_ylabel(rowsT, fontsize = 18)
+def lsOf(pp):
+    # Sketch dimensions used in sketchsolve_test.py with pp = 'p<k>' processors
+    nProcs = int(pp[1:])
+    return [nProcs*round((k*nRes)/nProcs) for k in data['k_fracs']]
 
-# Column titles
-for ax, colsT in zip(axs2[0, :], colsTitles):
-    ax.set_title(colsT, fontsize = 18)
+def errsRatio(errs):
+    '''
+    Residual ratios norm(A @ x_sketch - b)/norm(A @ x_exact - b), shape (nExp, len(ls)).
+    Saved arrays are (nExp, 2, len(ls)) with the residual ratio at index 0 (index 1 is
+    norm(x_sketch - x_exact), or the identical Frobenius ratio in older files).
+    Arrays of shape (nExp, len(ls)) hold the residual ratio only.
+    '''
+    errs = np.array(errs)
+    return errs[:, 0, :] if errs.ndim == 3 else errs
+
+def resData(sketch, tag, mat, pp, absolute):
+    # Residual ratios (nExp, len(ls)), or residuals if absolute (the ratios times the saved optimal
+    # residual, the same one they were divided by). None if this sketch / matrix / p was not run
+    try:
+        here = data['tests'][sketch][mat][pp]
+        errs = errsRatio(here if tag is None else here[tag])
+    except KeyError:
+        return None
+    return errs*data['res_opt'][mat] if absolute else errs
+
+
+####### STYLES: one line per sketching matrix, colors, markers and labels as in injection_dilation_plot.py
+
+c_D = darjeeling()
+# Sparsities to plot: every 's<k>' saved for the sparse sketches (data['s_values'] is only written
+# when the file is created, so it can miss values added later), smallest first
+sResList = sorted({ tg.split('_')[-1] for sk in ['bhlsh', 'bd-hrht', 'sparseStack', 'rkw'] if sk in data['tests']
+                    for mat in data['tests'][sk].values() for pd in mat.values() for tg in pd
+                    if tg.split('_')[-1][0] == 's' }, key = lambda t: int(t[1:]))
+# Largest s: solid line, darker shade (as s4 in injection_dilation_plot.py); smaller s: lighter shades
+# (as s1 there) and dashed / dotted lines. 1D-rkw keeps one shade per nRounds factor, only the line style changes
+styleS = { sR: ([3, 1, 0][i], ['-', '--', ':'][i]) for i, sR in enumerate(reversed(sResList[-3:])) }
+
+# (sketch, tag, color, marker, line style, label), grouped by sketching method, Gaussian last
+linesRes = []
+for sR in sResList[-3:]:
+    shade, ls = styleS[sR]
+    linesRes += [ ('bhlsh', sR, c_D[0][shade], '^', ls, '1D HRHT ' + sR),
+                  ('bd-hrht', sR, c_D[6][shade], 's', ls, 'bd HRHT ' + sR),
+                  ('sparseStack', sR, c_D[2][shade], '+', ls, 'SparseStack ' + sR[1:]) ]
+    linesRes += [ ('rkw', rkw_tag(f) + '_' + sR, c_D[1][RKW_FACTORS.index(f)], 'd', ls, '1D HRGR $ N = ' + str(f) + '$ ' + sR)
+                  for f in data.get('rkw_factors', []) ]
+orderRes = ['bhlsh', 'bd-hrht', 'sparseStack', 'rkw']
+linesRes.sort(key = lambda line: orderRes.index(line[0]))
+linesRes += [ ('gaussian', None, 'black', 'o', '-', 'Gaussian') ]
+labels = [line[5] for line in linesRes]
+
+
+##########################################################################
+# Residual (ratio) vs sketch dimension l: one plot per test matrix (side by side), one line per
+# sketching matrix (median and pctBand band of the experiments), one figure per p
+
+for pp in ps:
+    lsRes = lsOf(pp)
+    if all(resData(sk, tg, mat, pp, plotAbsRes) is None for (sk, tg, _, _, _, _) in linesRes for mat in matKeys):
+        continue # Not run with this number of processors
+    figR, axsR = plt.subplots(1, len(matKeys), squeeze = False, layout = 'constrained', figsize = (15, 4.5))
+    for iM, mat in enumerate(matKeys):
+        ax = axsR[0, iM]
+        for (sk, tg, col, mk, ls, lab) in linesRes:
+            errs = resData(sk, tg, mat, pp, plotAbsRes)
+            if errs is None:
+                continue
+            low, high = np.nanpercentile(errs, pctBand, axis = 0)
+            ax.plot(lsRes, np.nanmedian(errs, axis = 0), color = col, marker = mk, linestyle = ls, markersize = 4, label = lab)
+            ax.fill_between(lsRes, low, high, color = col, alpha = 0.2, linewidth = 0)
+        if plotAbsRes and mat in data['res_opt']:
+            ax.axhline(data['res_opt'][mat], color = 'k', linestyle = '--', linewidth = 0.75, label = '$\\|A x_{\\star} - b\\|_2$')
+        ax.set_yscale('log')
+        ax.set_ylim(ylims[iM])
+        ax.set_xlabel('sketch dimension $l$')
+        ax.set_title(matTitles[iM])
+        ax.grid(True, **gridKw)
+    if plotAbsRes:
+        axsR[0, 0].set_ylabel('residual $\\|A \\hat{x} - b\\|_2$')
+    else:
+        axsR[0, 0].set_ylabel('residual ratio $\\|A \\hat{x} - b\\|_2 / \\|A x_{\\star} - b\\|_2$')
+    # One legend entry per sketching matrix, from every axes (a sketch may be missing in some)
+    handles = {}
+    for ax in axsR[0]:
+        for h, lab in zip(*ax.get_legend_handles_labels()):
+            handles.setdefault(lab, h)
+    figR.legend(handles.values(), handles.keys(), loc = 'outside right center', fontsize = 9)
+    figR.suptitle('Sketch and solve, $m \\times n = ' + str(data['sizesA'][0][0]) + ' \\times ' + str(nRes)
+                  + '$, $p = ' + pp[1:] + '$', fontsize = 16)
+    figR.savefig(pathPlots + 'sketchSolve_' + ('res' if plotAbsRes else 'resRatio') + '_vs_l_' + pp + '.png',
+                 dpi = 400, bbox_inches = 'tight')
+
+
+##########################################################################
+# Residual ratios with pGrid processors: one row per test matrix, one column per sketch dimension
+# sketchDims, one y position per sketching matrix. Figure 1: median with pctBand error bars,
+# figure 2: histograms of the experiments
+
+lsGrid = lsOf(pGrid)
+if x_max_displays is None:
+    # 95th percentile (over sketches and matrices) of the upper end of the pctBand band, padded by 10%
+    x_max_displays = []
+    for iL in sketchDims:
+        highs = []
+        for (sk, tg, _, _, _, _) in linesRes:
+            for mat in matKeys:
+                errs = resData(sk, tg, mat, pGrid, False)
+                if errs is not None:
+                    highs.append(np.nanpercentile(errs[:, iL], pctBand[1]))
+        x_max_displays.append(1 + 1.1*(np.nanpercentile(highs, 95) - 1) if len(highs) > 0 else 2.0)
+colsTitles = ['$l = ' + str(lsGrid[i]) + '$' for i in sketchDims]
+
+def offPageArrow(ax, x_max_display, y, col):
+    # Arrow at the right edge: (part of) the data is beyond x_max_display
+    ax.annotate("", xy = (x_max_display, y), xytext = (x_max_display - 0.03, y),
+                arrowprops = dict(arrowstyle = "-|>", color = col, lw = 2))
+
+def gridFigure():
+    fig, axs = plt.subplots(len(matKeys), len(sketchDims), squeeze = False, layout = 'constrained',
+                            figsize = (20, len(matKeys)*(0.3*len(linesRes) + 0.8)))
+    return fig, axs
+
+def formatGrid(fig, axs, title, fileName):
+    for i1 in range(len(matKeys)):
+        for i3 in range(len(sketchDims)):
+            axs[i1, i3].set_yticks(range(len(linesRes)))
+            axs[i1, i3].set_yticklabels(labels if i3 == 0 else len(labels)*[''])
+            axs[i1, i3].set_xlim(1.00, x_max_displays[i3])
+            axs[i1, i3].spines[["top", "right"]].set_visible(False)
+            axs[i1, i3].grid(True, **gridKw)
+    for ax, rowsT in zip(axs[:, -1], matTitles):
+        ax.yaxis.set_label_position('right')
+        ax.set_ylabel(rowsT, fontsize = 12)
+    for ax, colsT in zip(axs[0, :], colsTitles):
+        ax.set_title(colsT, fontsize = 16)
+    fig.suptitle(title + ', $p = ' + pGrid[1:] + '$', fontsize = 16)
+    fig.savefig(pathPlots + fileName, dpi = 400, bbox_inches = 'tight')
+
+# Figure 1: medians with error bars
+fig, axs = gridFigure()
+for y, (sk, tg, col, mk, ls, lab) in enumerate(linesRes):
+    for i1, mat in enumerate(matKeys):
+        errs = resData(sk, tg, mat, pGrid, False)
+        if errs is None:
+            continue
+        med = np.nanmedian(errs, axis = 0)
+        low, high = np.nanpercentile(errs, pctBand, axis = 0)
+        for i3, iL in enumerate(sketchDims):
+            ax = axs[i1, i3]
+            if med[iL] > x_max_displays[i3]:
+                offPageArrow(ax, x_max_displays[i3], y, col)
+                continue
+            # xerr are distances from the median
+            ax.errorbar(med[iL], y, xerr = [[med[iL] - low[iL]], [high[iL] - med[iL]]], fmt = mk, color = col,
+                        ecolor = col, elinewidth = 2, capsize = 4, markersize = 4, zorder = 3)
+            if high[iL] > x_max_displays[i3]:
+                offPageArrow(ax, x_max_displays[i3], y, col)
+formatGrid(fig, axs, 'Residual ratio $\\|A \\hat{x} - b\\|_2 / \\|A x_{\\star} - b\\|_2$',
+           'sketchSolve_resRatio_errorbars_' + pGrid + '.png')
+
+# Figure 2: histograms (the ratios are >= 1)
+fig2, axs2 = gridFigure()
+for y, (sk, tg, col, mk, ls, lab) in enumerate(linesRes):
+    for i1, mat in enumerate(matKeys):
+        errs = resData(sk, tg, mat, pGrid, False)
+        if errs is None:
+            continue
+        for i3, iL in enumerate(sketchDims):
+            errsThisDim = errs[:, iL]
+            counts, binEdges = np.histogram(errsThisDim, bins = nBins, range = (1.0, x_max_displays[i3]))
+            if counts.max() > 0:
+                axs2[i1, i3].stairs(y + hist_height*counts/counts.max(), binEdges, baseline = y, fill = True,
+                                    color = col, alpha = 0.8, zorder = 3)
+            if np.nanmax(errsThisDim) > x_max_displays[i3]:
+                offPageArrow(axs2[i1, i3], x_max_displays[i3], y, col)
+formatGrid(fig2, axs2, 'Histograms of the residual ratio $\\|A \\hat{x} - b\\|_2 / \\|A x_{\\star} - b\\|_2$',
+           'sketchSolve_resRatio_hist_' + pGrid + '.png')
 
 plt.show()

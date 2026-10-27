@@ -1,10 +1,7 @@
 # /* 
-# Comparing the leverage scores gaps of U and \Psi_{k}*U, where 
-# U is an mxn tall skinny orthonormal matrix and \Psi_{k} is:
-#        \Psi_{0} = H[ D1  D2      Dp ]
-#        \Psi_{k} = H[ D1 \Phi_{k}  D2\Phi_{k}     Dp \Phi_{k} ] \Phi
-
-# 
+# Comparing the leverage scores gaps of U and \Psi*U, where
+# U is an mxn tall skinny orthonormal matrix and
+#          \Psi = [ D~1 H D1  D~2 H D2  ...  D~p H Dp ] (c_randHadamard, each block orthogonal)
 # */
 
 import os
@@ -28,17 +25,19 @@ from tests.createTestMatrices import createTestMatrices
 from mpi4py import MPI
 import json
 from src.block_hlsh.utils import lev_scoresi
+from src.block_hlsh.cpp_interface import c_rand_kac_cpp
+from src.block_hlsh.hlsh import RKW_FACTORS, rkw_nRounds, rkw_tag
+from random import sample
 
 
 comm = MPI.COMM_WORLD
 rank = comm.Get_rank()
 # m, n = 2**16, 2**10 # Big matrix sizes
-m, n = 2**16, 2**7 # Smaller matrix sizes to test more matrices and rotation levels
+m, n = 2**16, 2**7 # Smaller matrix sizes to test more matrices
 l = 2**11
 nExp = 10
 saveOrt = False
 saveSing = True
-rotLevs = [0, 2, 8, 32] # Rotation levels to test
 # tests = [1,  2,  3,  4,  5,  6,  7,  8,  9, 10,
 #                     11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
 #                     31, 32, 33, 34, 35, 36, 37, 38, 39, 40]
@@ -53,27 +52,29 @@ listDes = []
 listNumMats = []
 
 
-def testLevScGaps(tests, nExp = nExp, rotLevs = rotLevs):
+def testLevScGaps(tests, nExp = nExp):
     '''
-    1D block column randomized Hadamard transform with desired rotation level test
+    1D block column randomized Hadamard transform (c_randHadamard) test
     Saving the singular values
     '''
     nMats = len(tests)
     rank = comm.Get_rank()
     size = comm.Get_size()
+    nRoundsList = rkw_nRounds(m // size) # 1D-rkw: nRounds = factor * r * log(r), r = m / size
     if os.path.exists(fName):
         # Means that we already have 'some' results
         with open(fName, 'r') as f:
             data = json.load(f)
         f.close()
         data['tests'] = list( set(data['tests']).union( set(tests) ) )
-        data['rotLevs'] = list( set(data['rotLevs']).union( set(rotLevs) ) )
+        if data.setdefault('rkw_factors', RKW_FACTORS) != RKW_FACTORS:
+            raise ValueError("Saved 1D-rkw results use factors " + str(data['rkw_factors']) + ", not " + str(RKW_FACTORS))
     else:
         data = {}
         data['m'] = m
         data['n'] = n
         data['tests'] = tests
-        data['rotLevs'] = rotLevs
+        data['rkw_factors'] = RKW_FACTORS # 1D-rkw nRounds = factor * r * log(r)
     comm.Barrier()
     for i in range(nMats):
         nMat = str(tests[i])
@@ -83,19 +84,24 @@ def testLevScGaps(tests, nExp = nExp, rotLevs = rotLevs):
             A = np.zeros((m,n))
             dec = ""
         if nMat in data:
-            if 'p' + str(size) in data[nMat]:
-                continue # We already did this test
-            else:
+            if 'p' + str(size) not in data[nMat]:
                 data[nMat]['p' + str(size)] = {} # We did this matrix but not this processor
         else:
             data[nMat] = {}
             data[nMat]['description'] = dec
             data[nMat]['p' + str(size)] = {}
-        for rL in rotLevs:
+        # Only compute what is missing for this number of processors: DHD and/or some 1D-rkw nRounds
+        dataP = data[nMat]['p' + str(size)]
+        doDHD = 'DHD' not in dataP
+        todoRkw = [i_f for i_f in range(len(RKW_FACTORS)) if rkw_tag(RKW_FACTORS[i_f]) not in dataP]
+        if not doDHD and len(todoRkw) == 0:
+            continue # We already did this test
+        dataP['nRounds'] = nRoundsList # Same order as RKW_FACTORS
+        if doDHD:
             levScGapHere = np.zeros((nExp, ))
             comm.Barrier()
             for k in range(nExp):
-                A_had = c_randHadamard(A, m, n, comm, seedLocal = 166297 + (k+1)*rL + i + 4 + size + sample(range(1,n), 1)[0], rotLevel = rL)
+                A_had = c_randHadamard(A, m, n, comm, seedLocal = 166297 + (k+1) + i + 4 + size + sample(range(1,n), 1)[0])
                 comm.Barrier()
                 if rank == 0:
                     try:
@@ -106,9 +112,26 @@ def testLevScGaps(tests, nExp = nExp, rotLevs = rotLevs):
                     levScHere = lev_scoresi(U_Psi_A)
                     levScGapHere[k] = np.max(levScHere) - np.min(levScHere)
             comm.Barrier()
-            data[nMat]['p' + str(size)]['rL' + str(rL)] = np.average(levScGapHere)
-            if rank == 0:
-                print("Done with matrix " + nMat + " with rotation level " + str(rL))
+            data[nMat]['p' + str(size)]['DHD'] = np.average(levScGapHere)
+        for i_f in todoRkw:
+            nRounds = nRoundsList[i_f]
+            levScGapHere = np.zeros((nExp, ))
+            comm.Barrier()
+            for k in range(nExp):
+                A_had, _ = c_rand_kac_cpp(A, m, n, comm, nRounds, seedLocal = 166297 + (k+1) + i + 4 + size + sample(range(1,n), 1)[0])
+                comm.Barrier()
+                if rank == 0:
+                    try:
+                        U_Psi_A, _, _ = svd(A_had, full_matrices = False)
+                    except:
+                        _, U2_Psi_A = eig(A_had@A_had.T)
+                        U_Psi_A = np.real(np.sqrt(U2_Psi_A)[:, 0:n])
+                    levScHere = lev_scoresi(U_Psi_A)
+                    levScGapHere[k] = np.max(levScHere) - np.min(levScHere)
+            comm.Barrier()
+            data[nMat]['p' + str(size)][rkw_tag(RKW_FACTORS[i_f])] = np.average(levScGapHere)
+        if rank == 0:
+            print("Done with matrix " + nMat)
     comm.Barrier()
     if rank == 0:
         # Save the json file
@@ -117,4 +140,4 @@ def testLevScGaps(tests, nExp = nExp, rotLevs = rotLevs):
         f.close()
     
 
-testLevScGaps(tests, nExp, rotLevs)
+testLevScGaps(tests, nExp)

@@ -93,15 +93,25 @@ def createTestMatrix(m = None, n = None, test = 1, mode = "orth", p = 0.5, r = 1
     return A, dec
 
 
-def createRightHandSide(m = None, test = 1):
+def createRightHandSide(m = None, test = 1, n = None, A = None):
     '''
     Function to create one right hand side of size n x 1.
     IN:
          :param m, int: size
          :param test int: number of the matrix that should be created
+         :param n, int: number of columns of A (needed for test 3)
+         :param A, ndarray: matrix of the least squares problem (needed for test -1)
+    OUT (tests -1 and 3): b, x_exact, res_opt = norm(A @ x_exact - b)
     '''
     # if type(test == list):
     #     raise ValueError("Function used to create only one test matrix, use createTestMatrices instead")
+    if test == -1:
+        return create_rhs_resOrth(A)
+    if test == -2:
+        return create_rhs_resOrth2(A)
+    if test == 3 or test == 4:
+        func_name = "create_b" + str(test)
+        return globals()[func_name](m = m, n = n)
     pref = "b"
     func_name = "create_" + pref + str(test)
     A, dec = globals()[func_name](m)
@@ -739,6 +749,14 @@ def create_A16(m, n, r, coherence_t = 0.5, seed = 166297, tail=1e-3, decay=0.9):
     # _, _, Vt = svd(A, full_matrices=False)
     # Vr_true = Vt[:r, :].T
     return A, "Coherence controlled"
+
+def create_A17(m, n, seed = 166297):
+    '''
+    Gaussian matrix with desired seed
+    '''
+    np.random.seed(seed)
+    A = np.random.normal(size = (m,n))
+    return A, "Gaussian matrix"
 
 
 # The following matrices are from the Suitsparse collection
@@ -1740,3 +1758,52 @@ def create_b2(m, seed = 166297):
     b = np.random.normal(size = (m, 1))
     return b, "Gaussian vector"
 
+def create_b3(m, n):
+    '''
+    The 6th canonical vector e_6. Row 5 of the V14-family matrices
+    (e.g. V15) is zero when m//n >= 6 and rep <= 5, so b is orthogonal
+    to range(A) and x_exact = 0 is the least squares solution.
+    '''
+    b = np.zeros((m, 1))
+    b[5] = 1
+    # x_exact = 0, so the optimal residual is b itself
+    return b, np.zeros((n, 1)), norm(b)
+
+def create_b4(m, n):
+    '''
+    Las canonical vector e_m
+    '''
+    b = np.zeros((m, 1))
+    b[-1] = 1
+    return b, np.zeros((n, 1)), norm(b)
+
+
+######### Create right hand sides with orthogonal residual
+
+def create_rhs_resOrth(A, seed = 166297):
+    '''
+    Create a right hand side vector b such that the residual 
+    r = b - Ax is orthogonal to the columns of A. Only works
+    for tall and skinny matrices.
+    '''
+    rng = np.random.default_rng(seed)
+    m, n = A.shape
+    x = rng.standard_normal((n, 1))   # nonzero x*, the key change
+    r = np.zeros((m, 1))
+    r[6] = 1.0*1e-6  # spiky residual e_6
+    b = A @ x + r
+    return b, x, 1e-6
+
+def create_rhs_resOrth2(A, seed = 166297):
+    '''
+    Create a right hand side vector b such that the residual 
+    r = b - Ax is orthogonal to the columns of A. Only works
+    for tall and skinny matrices.
+    '''
+    rng = np.random.default_rng(seed)
+    m, n = A.shape
+    x = rng.standard_normal((n, 1))   # nonzero x*, the key change
+    r = np.zeros((m, 1))
+    r[-1] = 1.0*1e-6  # spiky residual e_6
+    b = A @ x + r
+    return b, x, 1e-6

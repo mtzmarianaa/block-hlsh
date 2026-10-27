@@ -19,7 +19,6 @@ static double wall_time() {
 std::vector<double> c_rand_hadamard(const double* A, int m, int n,
                                     MPI_Comm comm,
                                     uint64_t seedLocal,
-                                    int rotLevel,
                                     double* timing) {
     int rank, size;
     MPI_Comm_rank(comm, &rank);
@@ -28,32 +27,21 @@ std::vector<double> c_rand_hadamard(const double* A, int m, int n,
     if (m % size != 0)
         throw std::invalid_argument("c_rand_hadamard: m must be divisible by size");
 
+    // Block i uses seedLocal + i, with rank 0's seedLocal
+    MPI_Bcast(&seedLocal, 1, MPI_UINT64_T, 0, comm);
+
     const double t0 = wall_time();
     const int m_local = m / size;
 
-    // Rank 0: apply rotLevel/2 Givens+mix rounds on the full m×n matrix
-    // before scattering, so that row mixing crosses block boundaries.
-    // Seeds are offset by 0xDEAD/0xBEEF constants to avoid colliding with
-    // the per-rank local seeds used inside rand_hadamard below.
-    std::vector<double> A_buf;
-    if (rank == 0) {
-        A_buf.assign(A, A + static_cast<size_t>(m) * n);
-        for (int k = 0; k < rotLevel / 2; k++) {
-            rand_givens(A_buf.data(), m, n, seedLocal + 0xDEAD0000ULL + 1000ULL * k);
-            mix_rows(A_buf.data(), m, n, seedLocal + 0xBEEF0000ULL + 100ULL * k);
-        }
-    }
-
-    // Scatter the globally-rotated matrix to every rank
+    // Scatter row blocks
     std::vector<double> A_local(m_local * n);
-    MPI_Scatter(rank == 0 ? A_buf.data() : nullptr,
-                m_local * n, MPI_DOUBLE,
+    MPI_Scatter(A,              m_local * n, MPI_DOUBLE,
                 A_local.data(), m_local * n, MPI_DOUBLE,
                 0, comm);
 
-    // Each rank applies rotLevel/2 local Givens+mix rounds then D + H
-    rand_hadamard(A_local.data(), m_local, n,
-                  seedLocal + static_cast<uint64_t>(rank), rotLevel);
+    // Each rank applies its own block D~_i H D_i
+    rand_hadamard_dhd(A_local.data(), m_local, n,
+                      seedLocal + static_cast<uint64_t>(rank));
 
     // Sum all contributions at rank 0 into A_had (m_local x n)
     std::vector<double> A_had;
@@ -65,6 +53,51 @@ std::vector<double> c_rand_hadamard(const double* A, int m, int n,
 
     if (timing) *timing = wall_time() - t0;
     return A_had;   // non-empty only on rank 0
+}
+
+// ── c_rand_kac ────────────────────────────────────────────────────────────────
+std::vector<double> c_rand_kac(const double* A, int m, int n,
+                               MPI_Comm comm,
+                               int nRounds,
+                               uint64_t seedLocal,
+                               double* timing) {
+    int rank, size;
+    MPI_Comm_rank(comm, &rank);
+    MPI_Comm_size(comm, &size);
+
+    if (m % size != 0)
+        throw std::invalid_argument("c_rand_kac: m must be divisible by size");
+
+    // Rank 0's seedLocal and nRounds; block i uses seedLocal + 1000*nRounds*i
+    MPI_Bcast(&seedLocal, 1, MPI_UINT64_T, 0, comm);
+    MPI_Bcast(&nRounds,   1, MPI_INT,      0, comm);
+    if (nRounds < 0)
+        throw std::invalid_argument("c_rand_kac: nRounds must be non-negative");
+
+    const double t0 = wall_time();
+    const int m_local = m / size;
+
+    // Scatter row blocks
+    std::vector<double> A_local(m_local * n);
+    MPI_Scatter(A,              m_local * n, MPI_DOUBLE,
+                A_local.data(), m_local * n, MPI_DOUBLE,
+                0, comm);
+
+    // Each rank applies its own Kac walk K_i
+    const uint64_t seed_i = seedLocal + static_cast<uint64_t>(1000) *
+                            static_cast<uint64_t>(nRounds) * static_cast<uint64_t>(rank);
+    rand_kac(A_local.data(), m_local, n, seed_i, nRounds);
+
+    // Sum all contributions at rank 0 into A_kac (m_local x n)
+    std::vector<double> A_kac;
+    if (rank == 0) A_kac.resize(m_local * n, 0.0);
+
+    MPI_Reduce(A_local.data(),
+               rank == 0 ? A_kac.data() : nullptr,
+               m_local * n, MPI_DOUBLE, MPI_SUM, 0, comm);
+
+    if (timing) *timing = wall_time() - t0;
+    return A_kac;   // non-empty only on rank 0
 }
 
 // ── bd_rand_hadamard ──────────────────────────────────────────────────────────
@@ -79,6 +112,9 @@ std::vector<double> bd_rand_hadamard(const double* A, int m, int n,
     if (m % size != 0)
         throw std::invalid_argument("bd_rand_hadamard: m must be divisible by size");
 
+    // Block i uses seedLocal + i, with rank 0's seedLocal, so blocks never share a seed
+    MPI_Bcast(&seedLocal, 1, MPI_UINT64_T, 0, comm);
+
     const double t0 = wall_time();
     const int m_local = m / size;
 
@@ -88,9 +124,9 @@ std::vector<double> bd_rand_hadamard(const double* A, int m, int n,
                 A_local.data(), m_local * n, MPI_DOUBLE,
                 0, comm);
 
-    // Each rank applies plain HD (rotLevel = 0) with its own seed
+    // Each rank applies H D1 with its own seed
     rand_hadamard(A_local.data(), m_local, n,
-                  seedLocal + static_cast<uint64_t>(rank), /*rotLevel=*/0);
+                  seedLocal + static_cast<uint64_t>(rank));
 
     if (timing) *timing = wall_time() - t0;
     return A_local;   // every rank holds its own m_local x n block
@@ -120,6 +156,10 @@ std::vector<double> sparse_stack_bcast(const double* A_had, int m_had, int n,
 
     if (l % size != 0)
         throw std::invalid_argument("sparse_stack_bcast: l must be divisible by size");
+
+    // Every rank rebuilds the same global S and keeps its rows, so the seed must
+    // match everywhere, otherwise columns don't have exactly zeta nonzeros
+    MPI_Bcast(&seedGlobal, 1, MPI_UINT64_T, 0, comm);
 
     const bool right = is_right_side(side);
     const double t0 = wall_time();
@@ -180,6 +220,9 @@ std::vector<double> sparse_stack_local(const double* A_local, int m_local, int n
     MPI_Comm_rank(comm, &rank);
     MPI_Comm_size(comm, &size);
 
+    // Column block r uses seedGlobal + r, with rank 0's seedGlobal
+    MPI_Bcast(&seedGlobal, 1, MPI_UINT64_T, 0, comm);
+
     const double t0 = wall_time();
 
     // Rank r builds its own column block S_r (l x m_local) with exactly
@@ -221,7 +264,6 @@ std::vector<double> c_hrht(const double* A, int m, int n, int l,
                             MPI_Comm comm,
                             uint64_t seedLocal,
                             uint64_t seedGlobal,
-                            int rotLevel,
                             int zeta,
                             double* timing) {
     int rank, size;
@@ -231,10 +273,35 @@ std::vector<double> c_hrht(const double* A, int m, int n, int l,
     const double t0 = wall_time();
 
     double t_had = 0.0, t_sketch = 0.0;
-    auto A_had   = c_rand_hadamard(A, m, n, comm, seedLocal, rotLevel, &t_had);
+    auto A_had   = c_rand_hadamard(A, m, n, comm, seedLocal, &t_had);
 
     auto A_sketch = sparse_stack_bcast(
         rank == 0 ? A_had.data() : nullptr,
+        m / size, n, l, comm, seedGlobal, zeta, "left", &t_sketch);
+
+    if (timing) *timing = wall_time() - t0;
+    return A_sketch;
+}
+
+// ── rkw_1d ────────────────────────────────────────────────────────────────────
+std::vector<double> rkw_1d(const double* A, int m, int n, int l,
+                           MPI_Comm comm,
+                           int nRounds,
+                           uint64_t seedLocal,
+                           uint64_t seedGlobal,
+                           int zeta,
+                           double* timing) {
+    int rank, size;
+    MPI_Comm_rank(comm, &rank);
+    MPI_Comm_size(comm, &size);
+
+    const double t0 = wall_time();
+
+    double t_kac = 0.0, t_sketch = 0.0;
+    auto A_kac   = c_rand_kac(A, m, n, comm, nRounds, seedLocal, &t_kac);
+
+    auto A_sketch = sparse_stack_bcast(
+        rank == 0 ? A_kac.data() : nullptr,
         m / size, n, l, comm, seedGlobal, zeta, "left", &t_sketch);
 
     if (timing) *timing = wall_time() - t0;
