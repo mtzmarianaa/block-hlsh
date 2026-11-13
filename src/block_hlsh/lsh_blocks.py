@@ -3,7 +3,7 @@ from math import sqrt
 from numpy.fft import fft
 import time
 from fht_cpu import fht
-
+from random import getrandbits
 
 # Different subblocks of the LSH class of preconditioners
 # Uses ray to be able to parallelize when possible
@@ -82,7 +82,7 @@ def randKac(Ai: np.array, r: int, seedLocal: int = 166297, nRounds = 4):
     if nRounds >= 0:
         for k in range(nRounds):
             rng = np.random.default_rng(seedLocal + 1000*k)
-            Ai = kac_apply(Ai, nSteps = 1, rng = rng)
+            Ai = givens_refrot_apply(Ai, nSteps = 1, rng = rng)
     return Ai
 
 def randSignFlip(Ai: np.array, r: int, seedLocal: int = 166297):
@@ -155,3 +155,24 @@ def kac_apply(Bi, nSteps, rng, inplace = False):
     return B_i
 
 
+def givens_refrot_apply(Bi, nSteps, rng, inplace = False):
+    '''
+    Kac walk applied to the rows of Bi. The Kac walk is a random
+    walk on the special orthogonal group SO that converges to
+    the Haar measure. It is defined as follows: at each step,
+    we choose two rows of Bi uniformly at random and apply a
+    random rotation to them. We repeat this process nSteps times.
+    '''
+    r = Bi.shape[0]
+    if not inplace:
+        B_i = np.copy(Bi)
+    else:
+        B_i = Bi
+    for _ in range(nSteps):
+        bit = 2*getrandbits(1) - 1  # 0 or 1 with equal probability
+        i, j = rng.choice(r, 2, replace=False)
+        c, s = np.cos(t := rng.uniform(0, 2*np.pi)), np.sin(t)
+        Mi, Mj = B_i[i].copy(), B_i[j].copy()
+        B_i[i] = c*Mi - bit*s*Mj
+        B_i[j] = s*Mi + bit*c*Mj
+    return B_i

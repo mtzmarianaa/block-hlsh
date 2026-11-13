@@ -21,6 +21,7 @@ sys.path.append(SCRIPTS_PATH)
 
 import numpy as np
 from src.block_hlsh.lsh import *
+from src.block_hlsh.utils import runFile
 from tests.createTestMatrices import createTestMatrices
 from mpi4py import MPI
 import json
@@ -44,7 +45,7 @@ tests = [1,  2,  3,  4,  6,  7,  8, 10,
                     11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
                     36, 37, 39]
 # tests = [39]
-fName = './data/rotLevel/lshTimes_16_7.json' # Where to save the results in json format
+fName = runFile('./data/rotLevel/lshTimes_16_7.json') # Where to save the results in json format
 
 listMat = []
 listDes = []

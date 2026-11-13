@@ -19,22 +19,25 @@ sys.path.append(SCRIPTS_PATH)
 
 import numpy as np
 from numpy.linalg import svd, norm, qr
+from scipy.linalg import eigh
 from tests.createTestMatrices import *
 import json
 from mpi4py import MPI
 import random
-from src.block_hlsh.utils import blockPrint
+from src.block_hlsh.utils import blockPrint, runFile
 from src.block_hlsh.other_sketches import gaussian_sketch_1d, sparse_stack
 from src.block_hlsh.cpp_interface import c_hrht_cpp, bd_hrht_cpp, c_rand_hadamard_cpp, rkw_1d_cpp
-from src.block_hlsh.hlsh import RKW_FACTORS, rkw_nRounds, rkw_tag
+from src.block_hlsh.hlsh import rkw_nRounds, rkw_tag
 from tests.createTestMatrices import createTestMatrix
 import time
+from contextlib import nullcontext
+from threadpoolctl import threadpool_limits
 
 
-fName = "./data/ErrorRatio/error_ratio_new.json"
-fNameT = "./data/ErrorRatio/time_new.json"
-fNameLev = "./data/ErrorRatio/leverage_scores_chrht.json"
-fNameDil = "./data/ErrorRatio/injectivity_dilation.json"
+fName = runFile("./data/ErrorRatio/error_ratio_new.json")
+fNameT = runFile("./data/ErrorRatio/time_new.json")
+fNameLev = runFile("./data/ErrorRatio/leverage_scores_chrht.json")
+fNameDil = runFile("./data/ErrorRatio/injectivity_dilation.json")
 
 verbose = True
 comm = MPI.COMM_WORLD
@@ -43,59 +46,329 @@ size = comm.Get_size()
 nBlocks = 'p' + str(size)
 
 sketchings = ['bhlsh', 'rkw', 'bd-hrht', 'sparseStack', 'gaussian']
-# 1D-rkw: nRounds = factor * r * log(r) for factor in RKW_FACTORS, r = n / size
-# (the sketched matrix is AT, n x m, sketched from the left)
-nExp = 2
+# 1D-rkw: nRounds = factor * r * log(r) for factor in rkw_factors, r = m / size
+# Every sketch contracts the long dimension m (A is sketched from the left: S A, l x n), so the block
+# sketches (rank <= m / size) can reach the target ranks; the RSVD then works on the row space of A
+rkw_factors = [0.5, 1.5]
+nExp = 1 # Experiments added to the ones already saved in fName by every run (see nTarget)
 
-# Target ranks as fractions of m: k = int(k_frac * m)
-k_fracs = [2**(-5), 2**(-6), 2**(-7), 2**(-8)]
-# k_fracs = [2**(-4), 2**(-5), 2**(-6), 2**(-7)]
+# BLAS threads of rank 0 while sketching (set by merlin7/run_error_ratio.sh; not set: no limit), so the
+# sketch times stay comparable across the number of ranks. Rank 0 is started with every core of the
+# node, which the RSVD errors and the SVDs use while the other ranks sleep (idleBarrier)
+SKETCH_THREADS = os.environ.get('RANK0_THREADS')
+
+# Sketch sizes as fractions of n: l = l_frac * n, the same for every number of ranks. They must be multiples
+# of 64, so that every number of ranks up to 64 divides them (c_hrht, rkw_1d and sparse_stack need it):
+# with n = 8192, l = 64, 128, 256, 512, 1024, 2048
+l_fracs = [2**(-7), 2**(-6), 2**(-5), 2**(-4), 2**(-3), 2**(-2)]
+# Oversampling: target rank k = l - OVERSAMPLE, the RSVD is truncated to rank k
+OVERSAMPLE = 8
+
+def targetRanks(n):
+    # Target ranks ks and sketch sizes ls = l_fracs * n, ks = ls - OVERSAMPLE
+    ls = [round(l_frac * n) for l_frac in l_fracs]
+    if any(l % 64 != 0 or l % size != 0 for l in ls):
+        raise ValueError("n = " + str(n) + ": sketch sizes " + str(ls) + " must be multiples of 64 and of the number of ranks")
+    ks = [l - OVERSAMPLE for l in ls]
+    return ks, ls
 
 # Sparsity values for sparse sign sketching matrix (non-zeros per column)
-s_values = [1, 2, 4, 8]
+s_values = [2]
 
 # V matrices (semi-orthogonal test matrices)
-matsV = [1, 2, 3, 4, 6, 8, 10, 12, 14, 15, 19, 34, 36, 37, 38]
+# matsV = [1, 2, 3, 4, 6, 8, 10, 12, 14, 15, 19, 34, 36, 37, 38]
+matsV = []
 
 # A matrices with no extra parameters
 matsA = [10]
 
 # A matrices with polynomial/exponential decay (p and r parameters)
-# matsAparam = [13, 14, 15]
-rs = [500, 1000]
+matsAparam = [13, 14]
+rs = [50, 200]
 ps = [0.1, 2.5]
-matsAparam = [] 
 
 # A16: coherence-controlled matrix; r depends on m
-rs_A16_fracs = [0.9, 0.5]  # r = int(frac * m)
+# rs_A16_fracs = [0.5]  # r = int(frac * m)
+rs_A16_fracs = []
 # coherence_ts = [0.1, 0.25, 0.5, 0.75]
 coherence_ts = [0.001]
 
 # S matrices (SuiteSparse collection): S1 through S25
-matsS = list(range(1, 26))
+matsS = [ 1,  2,  3,  5,  6,  7,  8, 12, 13, 14]
 
 # Sizes for V and A matrices
 # sizesA = [[2**14, 2**10], [2**15, 2**13], [2**16, 2**14]]
-sizesA = [[2**13, 2**12]]
-sizesV = [[2**15, 2**10], [2**16, 2**9]]
+# sizesA = [[2**13, 2**12]]
+sizesA = [ [2**17, 2**11] ] # Cluster runs only
+sizesV = [ [2**17, 2**11] ] # Cluster runs only
+# sizesV = [[2**15, 2**10], [2**16, 2**9]]
+
+def saveJson(obj, fName):
+    # Write to a temporary file first, so a job killed while saving keeps the previous file
+    with open(fName + '.tmp', 'w') as f:
+        json.dump(obj, f)
+    os.replace(fName + '.tmp', fName)
 
 def saveFiles(data, dataTime, fName = fName, fNameT = fNameT):
-    # Save the json file
-    with open(fName, 'w') as f:
-        json.dump(data, f)
-    f.close()
-    with open(fNameT, 'w') as f:
-        json.dump(dataTime, f)
-    f.close()
+    saveJson(data, fName)
+    saveJson(dataTime, fNameT)
 
 def saveLev(dataLev):
-    with open(fNameLev, 'w') as f:
-        json.dump(dataLev, f)
+    saveJson(dataLev, fNameLev)
 
 def saveDil(dataDil):
-    with open(fNameDil, 'w') as f:
-        json.dump(dataDil, f)
+    saveJson(dataDil, fNameDil)
 
+
+####### RANDOMIZED SVD AND RESUMABLE EXPERIMENTS
+
+def rsvdErrors(A, Asketch, k):
+    '''
+    Exact errors of the rank k randomized SVD of A from the sketch Asketch = S A (l x n, l >= k): the
+    randomized SVD of A^T, Q = orth(Asketch^T) spans the row space, A Q = U S W^T and A_k = U_k S_k (Q W_k)^T.
+    The residual R = A - A_k is formed once: ||R||_F from R, and ||R||_2^2 as the largest
+    eigenvalue of the smaller Gram matrix of R (direct LAPACK eigensolver; the largest eigenvalue is
+    computed to working precision relative to ||R||_2^2, so this is not an estimate). All eigenvalues
+    are computed with dsyev: dsyevr (subset_by_index) fails on clustered eigenvalues, e.g. V matrices
+        :param A: matrix (m x n)
+        :param Asketch: sketch of the row space of A (l x n)
+        :param k: target rank
+    Returns (spectral error, Frobenius error)
+    '''
+    Q, _ = qr(Asketch.T, mode = 'reduced')
+    B = A @ Q
+    if not np.all(np.isfinite(B)):
+        raise np.linalg.LinAlgError('non-finite values in sketch')
+    U, S, Wt = svd(B, full_matrices=False)
+    # Truncate to the target rank k (the sketch has l >= k + OVERSAMPLE rows)
+    R = A - (U[:, :k] * S[:k]) @ (Wt[:k, :] @ Q.T)
+    G = R.T @ R if R.shape[0] >= R.shape[1] else R @ R.T
+    lmax = eigh(G, eigvals_only = True, driver = 'ev', overwrite_a = True, check_finite = False)[-1]
+    return np.sqrt(max(lmax, 0.0)), norm(R, 'fro')
+
+def sketchThreads():
+    # Limits rank 0's BLAS threads to SKETCH_THREADS while sketching (the other ranks keep their 1 thread)
+    if rank == 0 and SKETCH_THREADS is not None:
+        return threadpool_limits(limits = int(SKETCH_THREADS), user_api = 'blas')
+    return nullcontext()
+
+def idleBarrier():
+    # Barrier where the waiting ranks sleep instead of spinning in MPI, so rank 0's BLAS threads
+    # get every core of the node while it computes alone (errors, SVDs, saving)
+    req = comm.Ibarrier()
+    while not req.Test():
+        time.sleep(0.005)
+
+def sketchConfigs(method):
+    # (result key, s, index in rkw_factors) of every setting of a sketch; Gaussian has one setting without key
+    if method == 'gaussian':
+        return [(None, None, None)]
+    if method == 'rkw':
+        return [(rkw_tag(rkw_factors[i_f]) + '_s' + str(s), s, i_f) for i_f in range(len(rkw_factors)) for s in s_values]
+    return [('s' + str(s), s, None) for s in s_values]
+
+def sketch(method, A, m, n, l, s, nRounds):
+    '''
+    Sketch S A (l x n) of A (m x n, row blocks across the ranks), contracting m. Collective: every rank calls it.
+    Returns (l x n sketch on rank 0, None elsewhere; time to sketch)
+    '''
+    seedLocal = random.randint(0, 100000)
+    seedGlobal = random.randint(0, 100000)
+    if method == 'bhlsh':
+        Asketch, t = c_hrht_cpp(A, m, n, l, comm, seedLocal=seedLocal, seedGlobal=seedGlobal, zeta=s)
+    elif method == 'rkw':
+        Asketch, t = rkw_1d_cpp(A, m, n, l, comm, nRounds, seedLocal=seedLocal, seedGlobal=seedGlobal, zeta=s)
+    elif method == 'bd-hrht':
+        comm.Barrier()
+        Asketch, t = bd_hrht_cpp(A, m, n, l, comm, seedLocal=seedLocal, seedGlobal=seedGlobal, zeta=s)
+        comm.Barrier()
+    elif method == 'sparseStack':
+        comm.Barrier()
+        Asketch, _, t = sparse_stack(A, m, n, l, comm, side = 'left',
+                                     zeta=s, seed = seedLocal, testing = False, timings = True)
+        comm.Barrier()
+    else: # gaussian
+        comm.Barrier()
+        Asketch, _, t = gaussian_sketch_1d(A, l, comm, side = 'left', seed = seedLocal, timings = True)
+        comm.Barrier()
+    return (Asketch if rank == 0 else None), t
+
+def savedList(dX, method, mat_key, key):
+    # Saved experiments of one sketch setting in data or dataDil: [nBlocks][key], or [nBlocks] for Gaussian
+    here = dX['tests'][method].get(mat_key, {}).get(nBlocks)
+    if key is not None:
+        here = here.get(key) if isinstance(here, dict) else None
+    return here if isinstance(here, list) else []
+
+def savedTimes(method, mat_key, key):
+    # Saved sketch times of one sketch setting: dataTime[nBlocks][key]['times'], or [nBlocks]['times'] for Gaussian
+    here = dataTime['tests'][method].get(mat_key, {}).get(nBlocks, {})
+    if key is not None and isinstance(here, dict):
+        here = here.get(key, {})
+    times = here.get('times') if isinstance(here, dict) else None
+    return times if isinstance(times, list) else []
+
+def nDone(method, mat_key, key, withDil):
+    # Experiments already saved for one sketch setting with this number of ranks (rank 0)
+    lists = [savedList(data, method, mat_key, key), savedTimes(method, mat_key, key)]
+    if withDil:
+        lists.append(savedList(dataDil, method, mat_key, key))
+    return min(len(x) for x in lists)
+
+def nLeft(mat_key, withDil):
+    # Experiments still to run on one matrix with this number of ranks, broadcast from rank 0
+    left = 0
+    if rank == 0:
+        left = sum(max(0, nTarget - nDone(method, mat_key, key, withDil))
+                   for method in sketchings for key, _, _ in sketchConfigs(method))
+    return comm.bcast(left, root=0)
+
+def savedBest(mat_key, nRanks):
+    # Best rank-k errors and norms of a matrix saved by an earlier run (rank 0), or None
+    for method in data['tests']:
+        here = data['tests'][method].get(mat_key, {})
+        if 'SVD' in here and len(here['SVD'][0]) == nRanks:
+            return np.array(here['SVD']), here['norm2'], here['normFro']
+    return None
+
+def appendExperiment(method, mat_key, key, done, m, n, errRand, timeRand, dilRand):
+    '''
+    Saves one experiment of one sketch setting after the first done ones, then writes the files (rank 0).
+    Layout read by error_ratio_plot.py: data['tests'][method][mat_key][nBlocks][key] (list of experiments,
+    each 2 x len(ks)), or data['tests']['gaussian'][mat_key][nBlocks]; same for dataDil; sketch times in
+    dataTime['tests'][method][mat_key][nBlocks][key]['times'] (or [nBlocks]['times'] for Gaussian)
+    '''
+    def append(here, name, value):
+        prev = here.get(name)
+        here[name] = (prev if isinstance(prev, list) else [])[:done] + [value.tolist()]
+    for dX, value in ((data, errRand), (dataDil, dilRand)):
+        if value is None:
+            continue
+        here = dX['tests'][method].setdefault(mat_key, {})
+        if key is None:
+            append(here, nBlocks, value)
+        else:
+            if not isinstance(here.get(nBlocks), dict):
+                here[nBlocks] = {}
+            append(here[nBlocks], key, value)
+            if method == 'rkw':
+                here[nBlocks]['nRounds'] = rkw_nRounds(m // size, factors = rkw_factors)
+    here = dataTime['tests'][method].setdefault(mat_key, {})
+    if not isinstance(here.get(nBlocks), dict):
+        here[nBlocks] = {}
+    here = here[nBlocks]
+    if key is not None:
+        if method == 'rkw':
+            here['nRounds'] = rkw_nRounds(m // size, factors = rkw_factors)
+        if not isinstance(here.get(key), dict):
+            here[key] = {}
+        here = here[key]
+    here['m'] = m
+    here['n'] = n
+    append(here, 'times', timeRand)
+    saveFiles(data, dataTime)
+    if dilRand is not None:
+        saveDil(dataDil)
+
+def leverageScores(mat_key, A, m, n):
+    # Leverage scores gap of A after block Hadamard (c_hrht first step), once per number of ranks. Collective
+    if m % size != 0 or ((m // size) & (m // size - 1)) != 0: # FWHT needs a power of two block size
+        return
+    done = comm.bcast(rank == 0 and nBlocks in dataLev.get(mat_key, {}), root=0)
+    if done:
+        return
+    A_had_lev, _ = c_rand_hadamard_cpp(A, m, n, comm, seedLocal=166297)
+    if rank == 0:
+        try:
+            if not np.all(np.isfinite(A_had_lev)):
+                raise np.linalg.LinAlgError('non-finite values')
+            U_lev, _, _ = svd(A_had_lev, full_matrices=False)
+            levScores = (U_lev**2).sum(axis=1)
+            dataLev.setdefault(mat_key, {})[nBlocks] = float(np.max(levScores) - np.min(levScores))
+            saveLev(dataLev)
+        except np.linalg.LinAlgError:
+            print('SVD for leverage scores did not converge, skipping')
+    idleBarrier()
+
+def runSketches(mat_key, A, m, n, errBest, norm2, normFro, withDil = False, mReal = None):
+    '''
+    Runs every sketch setting on A until it has nTarget experiments with this number of ranks, saving
+    after each experiment, so a killed job resumes where it stopped. Collective: every rank calls it.
+        :param A: matrix (m x n, C-contiguous), valid on rank 0
+        :param errBest: best rank-k errors (2 x len(ks), spectral and Frobenius), valid on rank 0
+        :param norm2, normFro: norms of A, valid on rank 0
+        :param withDil: also save the extreme singular values of each sketch (dataDil)
+        :param mReal: rows m - mReal and below are zero padding (None: no padding); the RSVD errors are
+            computed on the first mReal rows only, which is exact (zero rows of A give zero rows of A Q, U and R)
+    '''
+    # The FWHT in bhlsh and bd-hrht needs blocks of m / size rows with a power of two size (otherwise it
+    # writes out of bounds)
+    if m % size != 0 or ((m // size) & (m // size - 1)) != 0:
+        raise ValueError(mat_key + ": m / size = " + str(m / size) + " must be a power of two")
+    ks, ls = targetRanks(n)
+    nRoundsList = rkw_nRounds(m // size, factors = rkw_factors) # Same order as rkw_factors, A has m rows
+    for method in sketchings:
+        if rank == 0:
+            print(" \n\n       " + method + " \n\n ")
+            here = data['tests'][method].setdefault(mat_key, {})
+            here['SVD'] = errBest.tolist()
+            here['norm2'] = float(norm2)
+            here['normFro'] = float(normFro)
+        for key, s, i_f in sketchConfigs(method):
+            nRounds = nRoundsList[i_f] if method == 'rkw' else None
+            done = comm.bcast(nDone(method, mat_key, key, withDil) if rank == 0 else 0, root=0)
+            if rank == 0 and done >= nTarget:
+                print(method, key, ": all", nTarget, "experiments already saved, skipping")
+            for i3 in range(done, nTarget):
+                errRand = np.zeros((2, len(ks)))
+                timeRand = np.zeros(len(ks))
+                dilRand = np.zeros((2, len(ks))) if withDil else None
+                for i4 in range(len(ks)):
+                    if method in ('bhlsh', 'rkw') and ls[i4] > n // size:
+                        # Block sketches with a sketch size (so also a target rank) above n / size: not run, saved as -1
+                        if rank == 0:
+                            errRand[:, i4] = -1
+                            timeRand[i4] = -1
+                            if withDil:
+                                dilRand[:, i4] = -1
+                        continue
+                    with sketchThreads():
+                        Asketch, t = sketch(method, A, m, n, ls[i4], s, nRounds)
+                    if rank == 0:
+                        timeRand[i4] = t
+                        if withDil:
+                            try:
+                                if not np.all(np.isfinite(Asketch)):
+                                    raise np.linalg.LinAlgError('non-finite values in Asketch')
+                                sv_sk = svd(Asketch, compute_uv=False)
+                                dilRand[:, i4] = sv_sk[-1], sv_sk[0]
+                            except np.linalg.LinAlgError:
+                                dilRand[:, i4] = np.nan
+                                print('SVD of sketch did not converge, dilation set to NaN')
+                        start = time.time()
+                        try:
+                            errRand[:, i4] = rsvdErrors(A[:mReal], Asketch, ks[i4])
+                        except np.linalg.LinAlgError:
+                            errRand[:, i4] = np.nan
+                            print('SVD did not converge, errors set to NaN')
+                        print(method, "" if key is None else key, ", experiment ", i3, ", rank ", ks[i4], ", l ", ls[i4],
+                              "\n error 2  : ", errRand[0, i4], "   best: ", errBest[0, i4],
+                              "\n rel 2    : ", errRand[0, i4]/norm2, "   relbest: ", errBest[0, i4]/norm2,
+                              "\n error fro: ", errRand[1, i4], "   best: ", errBest[1, i4],
+                              "\n rel fro  : ", errRand[1, i4]/normFro, "   relbest: ", errBest[1, i4]/normFro)
+                        if withDil:
+                            print(" Dilation: ", dilRand[0, i4], " | ", dilRand[1, i4])
+                        print(" Time to sketch ", t, " seconds, RSVD errors ", time.time() - start, " seconds\n")
+                    idleBarrier()
+                if rank == 0:
+                    appendExperiment(method, mat_key, key, i3, m, n, errRand, timeRand, dilRand)
+                    print("Saved experiment", i3, "of", method, "" if key is None else key, "\n")
+                idleBarrier()
+
+
+if rank == 0:
+    print("Rank 0 can run on", len(os.sched_getaffinity(0)) if hasattr(os, 'sched_getaffinity') else os.cpu_count(),
+          "cores; BLAS threads while sketching:", SKETCH_THREADS)
 
 ####### SET UP DICTIONARY
 data = {}
@@ -116,7 +389,9 @@ if rank == 0:
         data['sizesA'] = sizesA
         data['rs'] = rs
         data['ps'] = ps
-        data['k_fracs'] = k_fracs
+        data['l_fracs'] = l_fracs
+        data['oversample'] = OVERSAMPLE
+        data['sketch_side'] = 'rows'
         data['s_values'] = s_values
         data['rs_A16_fracs'] = rs_A16_fracs
         data['coherence_ts'] = coherence_ts
@@ -145,8 +420,35 @@ if rank == 0:
     # 1D-rkw entries (also added to files written before 1D-rkw existed)
     for dX in (data, dataTime, dataDil):
         dX['tests'].setdefault('rkw', {})
-        if dX.setdefault('rkw_factors', RKW_FACTORS) != RKW_FACTORS:
-            raise ValueError("Saved 1D-rkw results use factors " + str(dX['rkw_factors']) + ", not " + str(RKW_FACTORS))
+        if dX.setdefault('rkw_factors', rkw_factors) != rkw_factors:
+            raise ValueError("Saved 1D-rkw results use factors " + str(dX['rkw_factors']) + ", not " + str(rkw_factors))
+    # Files written before 2026-11-09 used k = l = int(k_frac * m) without oversampling
+    # Files written before 2026-11-10 sketched the column space (contracting n)
+    if data.get('sketch_side') != 'rows':
+        raise ValueError("Saved results in " + fName + " sketch the column space of A (contracting n); move the file away")
+    if data.get('l_fracs') != l_fracs or data.get('oversample') != OVERSAMPLE:
+        raise ValueError("Saved results in " + fName + " use l_fracs " + str(data.get('l_fracs')) + " and oversample " +
+                         str(data.get('oversample')) + ", not " + str(l_fracs) + " and " + str(OVERSAMPLE))
+
+####### NUMBER OF EXPERIMENTS
+# Every run adds nExp experiments to the ones saved in fName: each sketch setting of every matrix is run until it
+# has nTarget = (fewest experiments saved for any of them with this number of ranks) + nExp. A run that was stopped
+# is completed first: the settings it already finished have nTarget experiments and are skipped
+
+def allMatrices():
+    # (mat_key, withDil) of every test matrix of this run, as the sections below name them
+    mats = [('A' + str(mA) + 'm' + str(m) + 'n' + str(n) + 'p' + str(p) + 'r' + str(r), False)
+            for mA in matsAparam for m, n in sizesA for p in ps for r in rs]
+    mats += [('V' + str(mV) + 'm' + str(m) + 'n' + str(n), True) for mV in matsV for m, n in sizesV]
+    mats += [('S' + str(mS), False) for mS in matsS]
+    return mats
+
+nTarget = None
+if rank == 0:
+    nTarget = nExp + min([nDone(method, mat_key, key, withDil) for mat_key, withDil in allMatrices()
+                          for method in sketchings for key, _, _ in sketchConfigs(method)] or [0])
+    print("Saved experiments are kept; every sketch setting is run until it has", nTarget, "experiments with", nBlocks)
+nTarget = comm.bcast(nTarget, root=0)
 
 ####### RUN EXPERIMENTS
 
@@ -154,550 +456,41 @@ if rank == 0:
 ####################################################
 ### Start by testing the A matrices with parameters
 
-flag = True
-flagExcept = False
-
-
 for i1 in range(len(matsAparam)):
     for i2 in range(len(sizesA)):
-        for i3 in range(len(ps)):
-            p = ps[i3]
-            for i4 in range(len(rs)):
-                r = rs[i4]
+        for p in ps:
+            for r in rs:
                 m, n = sizesA[i2]
-                ls = [int(k_frac * m) for k_frac in k_fracs]
+                mat_key = 'A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)
+                if nLeft(mat_key, False) == 0:
+                    if rank == 0:
+                        print("\nAll experiments of " + mat_key + " with " + nBlocks + " already saved, skipping\n")
+                    continue
                 A = np.zeros((1,1), dtype = np.float64)
-                AT = np.zeros((1,1), dtype = np.float64)
+                errBest, norm2, normFro = None, None, None
+                mReal = None
                 if rank == 0:
-                    print("\n\n\nTesting param matrix A" + str(matsAparam[i1]) + 
-                        " of size " + str(sizesA[i2]) + 
+                    print("\n\n\nTesting param matrix A" + str(matsAparam[i1]) +
+                        " of size " + str(sizesA[i2]) +
                         " with = p " + str(p) + " and r " + str(r) + "\n")
                     A, _ = createTestMatrix(m = m, n = n, test = int( matsAparam[i1] ), mode = "A", p = p, r = r)
-                    AT = np.ascontiguousarray(A.T)
                     if( np.isnan(A).any() ):
                         print("\n\n\n\nThere are nans in A! \n\n\n\n")
                     if( np.isinf(A).any() ):
                         print("\n\n\n\nThere are infs in A! \n\n\n\n")
-                    A = np.nan_to_num(A) # Just in case there are nans in the matrix, we replace them by zeros
-                    # See if we've done experiments with this matrix before, if so we skip the SVD computation and just load the best errors from the data frame
-                    # if ('A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r) in data['tests']['bhlsh']):
-                    #     errBest = np.array( data['tests']['bhlsh']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)]['SVD'] )
-                    #     norm2 = data['tests']['bhlsh']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)]['norm2']
-                    #     normFro = data['tests']['bhlsh']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)]['normFro']
-                    # elif( 'A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r) in data['tests']['sparseStack']):
-                    #         errBest = np.array( data['tests']['sparseStack']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)]['SVD'] )
-                    #         norm2 = data['tests']['sparseStack']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)]['norm2']
-                    #         normFro = data['tests']['sparseStack']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)]['normFro']
-                    # elif( 'A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r) in data['tests']['gaussian']):
-                    #         errBest = np.array( data['tests']['gaussian']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)]['SVD'] )
-                    #         norm2 = data['tests']['gaussian']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)]['norm2']
-                    #         normFro = data['tests']['gaussian']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)]['normFro']
-                    # elif( 'A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r) in data['tests']['bd-hrht']):
-                    #         errBest = np.array( data['tests']['bd-hrht']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)]['SVD'] )
-                    #         norm2 = data['tests']['bd-hrht']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)]['norm2']
-                    #         normFro = data['tests']['bd-hrht']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)]['normFro']
+                    A = np.ascontiguousarray(np.nan_to_num(A)) # Just in case there are nans in the matrix, we replace them by zeros
                     # A13, A14, A15 are all diagonal matrices; diagonal shortcut avoids full SVD
-                    errBest = np.zeros( (2, len(ls) ) )
-                    diag_vals = np.abs(np.diag(A))
-                    S = np.sort(diag_vals)[::-1]
+                    ks, _ = targetRanks(n)
+                    S = np.sort(np.abs(np.diag(A)))[::-1]
                     norm2 = float(S[0])
                     normFro = float(sqrt( np.sum(S**2) ))
-                    errBest[0, :] = np.array( [ S[k+1] for k in ls ] )
-                    errBest[1, :] = np.array( [ sqrt( np.sum(S[k:]**2) ) for k in ls ] )
+                    errBest = np.array( [ [ S[k] for k in ks ], [ sqrt( np.sum(S[k:]**2) ) for k in ks ] ] )
                     print("Finished computing SVD of matrix (diagonal shortcut)")
-                comm.Barrier() # Other processors wait
-                # Leverage scores of A after block Hadamard (c_hrht first step)
-                if m % size == 0 and ((m // size) & (m // size - 1)) == 0: # FWHT needs a power of two block size
-                    _lev_key = 'A' + str(matsAparam[i1]) + 'm' + str(m) + 'n' + str(n) + 'p' + str(p) + 'r' + str(r)
-                    A_had_lev, _ = c_rand_hadamard_cpp(A, m, n, comm, seedLocal=166297)
-                    if rank == 0:
-                        try:
-                            if not np.all(np.isfinite(A_had_lev)):
-                                raise np.linalg.LinAlgError('non-finite values')
-                            U_lev, _, _ = svd(A_had_lev, full_matrices=False)
-                            if _lev_key not in dataLev:
-                                dataLev[_lev_key] = {}
-                            levScores = (U_lev**2).sum(axis=1).tolist()
-                            dataLev[_lev_key][nBlocks] = np.max(levScores) - np.min(levScores)
-                            saveLev(dataLev)
-                        except np.linalg.LinAlgError:
-                            print('SVD for leverage scores did not converge, skipping')
-                # Now we start iterating over the different experiments
-                if 'bhlsh' in sketchings:
-                    if rank == 0:
-                        print(" \n\n       BHLSH \n\n ")
-                        if 'A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + "r" + str(r) in data['tests']['bhlsh']:
-                            # flag = False # We've already done this experiment, leave
-                            print("\n\nWe already did this experiment for ", 
-                                   'A', str(i1 + len(sizesA)*(i2-1)), "p", str(p), "r", 
-                                   ", append to another round of experiments \n\n")
-                        else:
-                            data['tests']['bhlsh']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)] = {}
-                            dataTime['tests']['bhlsh']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)] = {}
-                            data['tests']['bhlsh']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)]['SVD'] = errBest.tolist()
-                            data['tests']['bhlsh']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)]['norm2'] = norm2
-                            data['tests']['bhlsh']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)]['normFro'] = normFro
-                        dataHere = data['tests']['bhlsh']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)] 
-                        dataHereTime = dataTime['tests']['bhlsh']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)] 
-                        # We now check if we've already done experiments with this number of blocks, if not we create the dictionary for it, if so we just append to it
-                        if nBlocks not in dataHere:
-                            data['tests']['bhlsh']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)][nBlocks] = {}
-                            dataTime['tests']['bhlsh']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)] [nBlocks] = {}
-                        dataHere = dataHere[nBlocks]
-                        dataHereTime = dataHereTime[nBlocks]
-                    flag = comm.bcast(flag, root=0)
-                    if flag:
-                        for s in s_values:
-                            if rank == 0:
-                                errRand = np.zeros((nExp, 2, len(ls))) # Here we save the error from the random rank j approx
-                                timeRand = np.zeros((nExp, len(ls)))
-                                if 's' + str(s) in dataHere:
-                                    print("\n\nWe already did this s, appending to more experiments\n\n")
-                                    flagS = False # We've already done this experiment, append
-                                    errRandPrev = np.array( dataHere['s' + str(s)] )
-                                    timeRandPrev = np.array( dataHereTime['s' + str(s)]['times'] )
-                                    errRand = np.zeros(( nExp + errRandPrev.shape[0], 2, len(ls) ))
-                                    timeRand = np.zeros(( nExp + timeRandPrev.shape[0], len(ls) ))
-                                    errRand[-errRandPrev.shape[0]:, :, :] = errRandPrev
-                                    timeRand[-timeRandPrev.shape[0]:, :] = timeRandPrev
-                                else:
-                                    flagS = True
-                                    dataHere['s' + str(s)] = {}
-                                    dataHereTime['s' + str(s)] = {}
-                            flag = comm.bcast(flag, root=0)
-                            if flag:
-                                for i3 in range(nExp):
-                                    for i4 in range(len(ls)):
-                                        seedLocal = random.randint(0, 100000)
-                                        seedGlobal = random.randint(0, 100000)
-                                        Asketch, t_c_hrht = c_hrht_cpp(AT, n, m, ls[i4], comm, seedLocal=seedLocal, seedGlobal=seedGlobal, zeta=s)
-                                        if rank == 0:
-                                            if not np.all(np.isfinite(Asketch)):
-                                                print("\n\n\n\nThere are nans in Asketch! \n\n\n\n")
-                                            Asketch = Asketch.T
-                                            # Compute the RSVD low rank approximation and its error
-                                            Q, _ = qr(Asketch, mode = 'reduced')
-                                            if not np.all(np.isfinite(Q)):
-                                                print("\n\n\n\nThere are nans in Q! \n\n\n\n")
-                                            B = Q.T @ A
-                                            try:
-                                                if not np.all(np.isfinite(B)):
-                                                    raise np.linalg.LinAlgError('non-finite values in sketch')
-                                                U, S, V = svd(B, full_matrices=False)
-                                                U = Q @ U
-                                                # Compute the errors
-                                                errRand[i3, 0, i4] = norm( A - U@np.diag(S)@V, 2 )
-                                                errRand[i3, 1, i4] = norm( A - U@np.diag(S)@V, 'fro' )
-                                            except np.linalg.LinAlgError:
-                                                errRand[i3, 0, i4] = np.nan
-                                                errRand[i3, 1, i4] = np.nan
-                                                print('SVD did not converge, errors set to NaN')
-                                            timeRand[i3, i4] = t_c_hrht
-                                            print("s: ", str(s),  
-                                                ", rank ", str(ls[i4]), "  2 NORM ",
-                                                "\n error 2: ", errRand[i3, 0, i4], 
-                                                "\n best   : ", errBest[0, i4],
-                                                "\n rel   2: ", errRand[i3, 0, i4]/norm2,
-                                                "\n relbest: ", errBest[0, i4]/norm2, "\n")
-                                            print("s: ", str(s),  
-                                                ", rank ", str(ls[i4]), " FROBENIUS NORM ",
-                                                "\n error fro: ", errRand[i3, 1, i4], 
-                                                "\n best     : ", errBest[1, i4],
-                                                "\n rel   fro: ", errRand[i3, 1, i4]/normFro,
-                                                "\n rel best : ", errBest[1, i4]/normFro, "\n")
-                                            print(" Time to sketch ", t_c_hrht, " seconds\n")
-                                if rank == 0:
-                                    # Save our results in the data frame
-                                    if flagS:
-                                        # Append from start
-                                        dataHere['s' + str(s)] = errRand.tolist()
-                                        dataHereTime['s' + str(s)]['m'] = m
-                                        dataHereTime['s' + str(s)]['n'] = n
-                                        dataHereTime['s' + str(s)]['times'] = timeRand.tolist()
-                                    else:
-                                        # Append to previous results
-                                        dataHere['s' + str(s)] = errRand.tolist()
-                                        dataHereTime['s' + str(s)]['times'] = timeRand.tolist()
-                        if rank == 0:
-                            # Save to data and dataTime
-                            data['tests']['bhlsh']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)][nBlocks] = dataHere
-                            dataTime['tests']['bhlsh']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)][nBlocks] = dataHereTime
-                            # Save intermediate dataframes to avoid losing everything in case of crash
-                            saveFiles(data, dataTime)
-                            print("Saved intermediate results to json files\n")
-                if 'rkw' in sketchings:
-                    nRoundsList = rkw_nRounds(n // size) # Same order as RKW_FACTORS, AT has n rows
-                    if rank == 0:
-                        print(" \n\n       1D-RKW, nRounds = " + str(nRoundsList) + " \n\n ")
-                        if 'A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + "r" + str(r) in data['tests']['rkw']:
-                            # flag = False # We've already done this experiment, leave
-                            print("\n\nWe already did this experiment for ", 
-                                   'A', str(i1 + len(sizesA)*(i2-1)), "p", str(p), "r", 
-                                   ", append to another round of experiments \n\n")
-                        else:
-                            data['tests']['rkw']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)] = {}
-                            dataTime['tests']['rkw']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)] = {}
-                            data['tests']['rkw']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)]['SVD'] = errBest.tolist()
-                            data['tests']['rkw']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)]['norm2'] = norm2
-                            data['tests']['rkw']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)]['normFro'] = normFro
-                        dataHere = data['tests']['rkw']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)] 
-                        dataHereTime = dataTime['tests']['rkw']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)] 
-                        # We now check if we've already done experiments with this number of blocks, if not we create the dictionary for it, if so we just append to it
-                        if nBlocks not in dataHere:
-                            data['tests']['rkw']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)][nBlocks] = {}
-                            dataTime['tests']['rkw']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)] [nBlocks] = {}
-                        dataHere = dataHere[nBlocks]
-                        dataHereTime = dataHereTime[nBlocks]
-                        dataHere['nRounds'] = nRoundsList
-                        dataHereTime['nRounds'] = nRoundsList
-                    flag = comm.bcast(flag, root=0)
-                    if flag:
-                        for i_f in range(len(RKW_FACTORS)):
-                            nRounds = nRoundsList[i_f]
-                            for s in s_values:
-                                if rank == 0:
-                                    errRand = np.zeros((nExp, 2, len(ls))) # Here we save the error from the random rank j approx
-                                    timeRand = np.zeros((nExp, len(ls)))
-                                    if rkw_tag(RKW_FACTORS[i_f]) + '_s' + str(s) in dataHere:
-                                        print("\n\nWe already did this nRounds and s, appending to more experiments\n\n")
-                                        flagS = False # We've already done this experiment, append
-                                        errRandPrev = np.array( dataHere[rkw_tag(RKW_FACTORS[i_f]) + '_s' + str(s)] )
-                                        timeRandPrev = np.array( dataHereTime[rkw_tag(RKW_FACTORS[i_f]) + '_s' + str(s)]['times'] )
-                                        errRand = np.zeros(( nExp + errRandPrev.shape[0], 2, len(ls) ))
-                                        timeRand = np.zeros(( nExp + timeRandPrev.shape[0], len(ls) ))
-                                        errRand[-errRandPrev.shape[0]:, :, :] = errRandPrev
-                                        timeRand[-timeRandPrev.shape[0]:, :] = timeRandPrev
-                                    else:
-                                        flagS = True
-                                        dataHere[rkw_tag(RKW_FACTORS[i_f]) + '_s' + str(s)] = {}
-                                        dataHereTime[rkw_tag(RKW_FACTORS[i_f]) + '_s' + str(s)] = {}
-                                flag = comm.bcast(flag, root=0)
-                                if flag:
-                                    for i3 in range(nExp):
-                                        for i4 in range(len(ls)):
-                                            seedLocal = random.randint(0, 100000)
-                                            seedGlobal = random.randint(0, 100000)
-                                            Asketch, t_rkw = rkw_1d_cpp(AT, n, m, ls[i4], comm, nRounds, seedLocal=seedLocal, seedGlobal=seedGlobal, zeta=s)
-                                            if rank == 0:
-                                                if not np.all(np.isfinite(Asketch)):
-                                                    print("\n\n\n\nThere are nans in Asketch! \n\n\n\n")
-                                                Asketch = Asketch.T
-                                                # Compute the RSVD low rank approximation and its error
-                                                Q, _ = qr(Asketch, mode = 'reduced')
-                                                if not np.all(np.isfinite(Q)):
-                                                    print("\n\n\n\nThere are nans in Q! \n\n\n\n")
-                                                B = Q.T @ A
-                                                try:
-                                                    if not np.all(np.isfinite(B)):
-                                                        raise np.linalg.LinAlgError('non-finite values in sketch')
-                                                    U, S, V = svd(B, full_matrices=False)
-                                                    U = Q @ U
-                                                    # Compute the errors
-                                                    errRand[i3, 0, i4] = norm( A - U@np.diag(S)@V, 2 )
-                                                    errRand[i3, 1, i4] = norm( A - U@np.diag(S)@V, 'fro' )
-                                                except np.linalg.LinAlgError:
-                                                    errRand[i3, 0, i4] = np.nan
-                                                    errRand[i3, 1, i4] = np.nan
-                                                    print('SVD did not converge, errors set to NaN')
-                                                timeRand[i3, i4] = t_rkw
-                                                print("nRounds: ", nRounds, " s: ", str(s),  
-                                                    ", rank ", str(ls[i4]), "  2 NORM ",
-                                                    "\n error 2: ", errRand[i3, 0, i4], 
-                                                    "\n best   : ", errBest[0, i4],
-                                                    "\n rel   2: ", errRand[i3, 0, i4]/norm2,
-                                                    "\n relbest: ", errBest[0, i4]/norm2, "\n")
-                                                print("nRounds: ", nRounds, " s: ", str(s),  
-                                                    ", rank ", str(ls[i4]), " FROBENIUS NORM ",
-                                                    "\n error fro: ", errRand[i3, 1, i4], 
-                                                    "\n best     : ", errBest[1, i4],
-                                                    "\n rel   fro: ", errRand[i3, 1, i4]/normFro,
-                                                    "\n rel best : ", errBest[1, i4]/normFro, "\n")
-                                                print(" Time to sketch ", t_rkw, " seconds\n")
-                                    if rank == 0:
-                                        # Save our results in the data frame
-                                        if flagS:
-                                            # Append from start
-                                            dataHere[rkw_tag(RKW_FACTORS[i_f]) + '_s' + str(s)] = errRand.tolist()
-                                            dataHereTime[rkw_tag(RKW_FACTORS[i_f]) + '_s' + str(s)]['m'] = m
-                                            dataHereTime[rkw_tag(RKW_FACTORS[i_f]) + '_s' + str(s)]['n'] = n
-                                            dataHereTime[rkw_tag(RKW_FACTORS[i_f]) + '_s' + str(s)]['times'] = timeRand.tolist()
-                                        else:
-                                            # Append to previous results
-                                            dataHere[rkw_tag(RKW_FACTORS[i_f]) + '_s' + str(s)] = errRand.tolist()
-                                            dataHereTime[rkw_tag(RKW_FACTORS[i_f]) + '_s' + str(s)]['times'] = timeRand.tolist()
-                        if rank == 0:
-                            # Save to data and dataTime
-                            data['tests']['rkw']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)][nBlocks] = dataHere
-                            dataTime['tests']['rkw']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)][nBlocks] = dataHereTime
-                            # Save intermediate dataframes to avoid losing everything in case of crash
-                            saveFiles(data, dataTime)
-                            print("Saved intermediate results to json files\n")
-                if 'bd-hrht' in sketchings:
-                    if rank == 0:
-                        print(" \n\n       bd-hrht \n\n ")
-                        if 'A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r) in data['tests']['bd-hrht']:
-                            # flag = False # We've already done this experiment, leave
-                            print("\n\nWe already did this experiment, append to another round of experiments \n\n")
-                            dataHere = data['tests']['bd-hrht']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)] 
-                            dataHereTime = dataTime['tests']['bd-hrht']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)] 
-                            dataHere['m'] = m
-                            dataHere['n'] = n
-                            errRandPrev = np.array( dataHere )
-                            timeRandPrev = np.array( dataHereTime['times'] )
-                            errRand = np.zeros(( nExp + errRandPrev.shape[0], 2, len(ls) ))
-                            timeRand = np.zeros(( nExp + timeRandPrev.shape[0], len(ls) ))
-                            errRand[-errRandPrev.shape[0]:, :, :] = errRandPrev
-                            timeRand[-timeRandPrev.shape[0]:, :] = timeRandPrev
-                        else:
-                            data['tests']['bd-hrht']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)] = {}
-                            dataTime['tests']['bd-hrht']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)] = {}
-                            data['tests']['bd-hrht']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)]['SVD'] = errBest.tolist()
-                            data['tests']['bd-hrht']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)]['norm2'] = norm2
-                            data['tests']['bd-hrht']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)]['normFro'] = normFro
-                            dataHere = data['tests']['bd-hrht']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)] 
-                            dataHereTime = dataTime['tests']['bd-hrht']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)] 
-                            errRand = np.zeros((nExp, 2, len(ls))) # Here we save the error from the random rank j approx
-                            timeRand = np.zeros((nExp, len(ls)))
-                        # Check if we have done the number of blocks experiment, otherwise create it
-                        if nBlocks not in dataHere:
-                            data['tests']['bd-hrht']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)][nBlocks] = {}
-                            dataTime['tests']['bd-hrht']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)] [nBlocks] = {}
-                        dataHere = dataHere[nBlocks]
-                        dataHereTime = dataHereTime[nBlocks]    
-                    for s in s_values:
-                        if rank == 0:
-                            errRand = np.zeros((nExp, 2, len(ls)))
-                            timeRand = np.zeros((nExp, len(ls)))
-                        for i3 in range(nExp):
-                            for i4 in range(len(ls)):
-                                seedLocal = random.randint(0, 100000)
-                                seedGlobal = random.randint(0, 100000)
-                                comm.Barrier()
-                                Asketch, t_BD = bd_hrht_cpp(AT, n, m, ls[i4], comm, seedLocal=seedLocal, seedGlobal=seedGlobal, zeta=s)
-                                comm.Barrier()
-                                if rank == 0:
-                                    Asketch = Asketch.T
-                                    if not np.all(np.isfinite(Asketch)):
-                                        print("\n\n\n\nThere are nans in Asketch! \n\n\n\n")
-                                    # Compute the RSVD low rank approximation and its error
-                                    Q, _ = qr(Asketch, mode = 'reduced')
-                                    if not np.all(np.isfinite(Q)):
-                                        print("\n\n\n\nThere are nans in Q! \n\n\n\n")
-                                    B = Q.T @ A
-                                    try:
-                                        if not np.all(np.isfinite(B)):
-                                            raise np.linalg.LinAlgError('non-finite values in sketch')
-                                        U, S, V = svd(B, full_matrices=False)
-                                        U = Q @ U
-                                        # Compute the errors
-                                        errRand[i3, 0, i4] = norm( A - U@np.diag(S)@V, 2 )
-                                        errRand[i3, 1, i4] = norm( A - U@np.diag(S)@V, 'fro' )
-                                    except np.linalg.LinAlgError:
-                                        errRand[i3, 0, i4] = np.nan
-                                        errRand[i3, 1, i4] = np.nan
-                                        print('SVD did not converge, errors set to NaN')
-                                    timeRand[i3, i4] = t_BD
-                                    print("bd-hrht",  
-                                        ", rank ", str(ls[i4]), "  2 NORM ",
-                                        "\n error 2: ", errRand[i3, 0, i4], 
-                                        "\n best   : ", errBest[0, i4],
-                                        "\n rel   2: ", errRand[i3, 0, i4]/norm2,
-                                        "\n relbest: ", errBest[0, i4]/norm2, "\n")
-                                    print("bd-hrht",  
-                                        ", rank ", str(ls[i4]), " FROBENIUS NORM ",
-                                        "\n error fro: ", errRand[i3, 1, i4], 
-                                        "\n best     : ", errBest[1, i4],
-                                        "\n rel   fro: ", errRand[i3, 1, i4]/normFro,
-                                        "\n rel best : ", errBest[1, i4]/normFro, "\n")
-                                    print(" Time to sketch ", t_BD, " seconds\n")
-                        if rank == 0:
-                            # Save our results in the data frame
-                            s_key = 's' + str(s)
-                            dataHere[s_key] = errRand.tolist()
-                            dataHereTime[s_key] = {'times': timeRand.tolist()}
-                            # Save to data and dataTime
-                            data['tests']['bd-hrht']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)][nBlocks] = dataHere
-                            dataTime['tests']['bd-hrht']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)][nBlocks] = dataHereTime
-                            # Save intermediate dataframes to avoid losing everything in case of crash
-                            saveFiles(data, dataTime)
-                            print("Saved intermediate results to json files\n")
-                if 'sparseStack' in sketchings:
-                    if rank == 0:
-                        print(" \n\n       sparseStack \n\n ")
-                        if 'A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r) in data['tests']['sparseStack']:
-                            # flag = False # We've already done this experiment, leave
-                            print("\n\nWe already did this experiment, append to another round of experiments \n\n")
-                            dataHere = data['tests']['sparseStack']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)] 
-                            dataHereTime = dataTime['tests']['sparseStack']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)] 
-                            dataHere['m'] = m
-                            dataHere['n'] = n
-                            errRandPrev = np.array( dataHere )
-                            timeRandPrev = np.array( dataHereTime['times'] )
-                            errRand = np.zeros(( nExp + errRandPrev.shape[0], 2, len(ls) ))
-                            timeRand = np.zeros(( nExp + timeRandPrev.shape[0], len(ls) ))
-                            errRand[-errRandPrev.shape[0]:, :, :] = errRandPrev
-                            timeRand[-timeRandPrev.shape[0]:, :] = timeRandPrev
-                        else:
-                            data['tests']['sparseStack']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)] = {}
-                            dataTime['tests']['sparseStack']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)] = {}
-                            data['tests']['sparseStack']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)]['SVD'] = errBest.tolist()
-                            data['tests']['sparseStack']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)]['norm2'] = norm2
-                            data['tests']['sparseStack']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)]['normFro'] = normFro
-                            dataHere = data['tests']['sparseStack']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)] 
-                            dataHereTime = dataTime['tests']['sparseStack']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)] 
-                            errRand = np.zeros((nExp, 2, len(ls))) # Here we save the error from the random rank j approx
-                            timeRand = np.zeros((nExp, len(ls)))
-                        # Check if we have done the number of blocks experiment, otherwise create it
-                        if nBlocks not in dataHere:
-                            data['tests']['sparseStack']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)][nBlocks] = {}
-                            dataTime['tests']['sparseStack']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)] [nBlocks] = {}
-                        dataHere = dataHere[nBlocks]
-                        dataHereTime = dataHereTime[nBlocks]    
-                    for s in s_values:
-                        if rank == 0:
-                            errRand = np.zeros((nExp, 2, len(ls)))
-                            timeRand = np.zeros((nExp, len(ls)))
-                        for i3 in range(nExp):
-                            for i4 in range(len(ls)):
-                                seedLocal = random.randint(0, 100000)
-                                seedGlobal = random.randint(0, 100000)
-                                comm.Barrier()
-                                Asketch, _, t_S = sparse_stack(AT, n, m, ls[i4], comm, side = 'left',
-                                                    zeta=s, seed = seedLocal, testing = False, timings = True)
-                                comm.Barrier()
-                                if rank == 0:
-                                    Asketch = Asketch.T
-                                    if not np.all(np.isfinite(Asketch)):
-                                        print("\n\n\n\nThere are nans in Asketch! \n\n\n\n")
-                                    # Compute the RSVD low rank approximation and its error
-                                    Q, _ = qr(Asketch, mode = 'reduced')
-                                    if not np.all(np.isfinite(Q)):
-                                        print("\n\n\n\nThere are nans in Q! \n\n\n\n")
-                                    B = Q.T @ A
-                                    try:
-                                        if not np.all(np.isfinite(B)):
-                                            raise np.linalg.LinAlgError('non-finite values in sketch')
-                                        U, S, V = svd(B, full_matrices=False)
-                                        U = Q @ U
-                                        # Compute the errors
-                                        errRand[i3, 0, i4] = norm( A - U@np.diag(S)@V, 2 )
-                                        errRand[i3, 1, i4] = norm( A - U@np.diag(S)@V, 'fro' )
-                                    except np.linalg.LinAlgError:
-                                        errRand[i3, 0, i4] = np.nan
-                                        errRand[i3, 1, i4] = np.nan
-                                        print('SVD did not converge, errors set to NaN')
-                                    timeRand[i3, i4] = t_S
-                                    print("SPARSE STACK",  
-                                        ", rank ", str(ls[i4]), "  2 NORM ",
-                                        "\n error 2: ", errRand[i3, 0, i4], 
-                                        "\n best   : ", errBest[0, i4],
-                                        "\n rel   2: ", errRand[i3, 0, i4]/norm2,
-                                        "\n relbest: ", errBest[0, i4]/norm2, "\n")
-                                    print("SPARSE STACK",  
-                                        ", rank ", str(ls[i4]), " FROBENIUS NORM ",
-                                        "\n error fro: ", errRand[i3, 1, i4], 
-                                        "\n best     : ", errBest[1, i4],
-                                        "\n rel   fro: ", errRand[i3, 1, i4]/normFro,
-                                        "\n rel best : ", errBest[1, i4]/normFro, "\n")
-                                    print(" Time to sketch ", t_S, " seconds\n")
-                        if rank == 0:
-                            # Save our results in the data frame
-                            s_key = 's' + str(s)
-                            dataHere[s_key] = errRand.tolist()
-                            dataHereTime[s_key] = {'times': timeRand.tolist()}
-                            # Save to data and dataTime
-                            data['tests']['sparseStack']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)][nBlocks] = dataHere
-                            dataTime['tests']['sparseStack']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)][nBlocks] = dataHereTime
-                            # Save intermediate dataframes to avoid losing everything in case of crash
-                            saveFiles(data, dataTime)
-                            print("Saved intermediate results to json files\n")
-                if 'gaussian' in sketchings:
-                    if rank == 0:
-                        print(" \n\n       gaussian \n\n ")
-                        if 'A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r) in data['tests']['gaussian']:
-                            # flag = False # We've already done this experiment, leave
-                            print("\n\nWe already did this experiment, append to another round of experiments \n\n")
-                            dataHere = data['tests']['gaussian']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)] 
-                            dataHereTime = dataTime['tests']['gaussian']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)] 
-                            dataHere['m'] = m
-                            dataHere['n'] = n
-                            errRandPrev = np.array( dataHere )
-                            timeRandPrev = np.array( dataHereTime['times'] )
-                            errRand = np.zeros(( nExp + errRandPrev.shape[0], 2, len(ls) ))
-                            timeRand = np.zeros(( nExp + timeRandPrev.shape[0], len(ls) ))
-                            errRand[-errRandPrev.shape[0]:, :, :] = errRandPrev
-                            timeRand[-timeRandPrev.shape[0]:, :] = timeRandPrev
-                        else:
-                            data['tests']['gaussian']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)] = {}
-                            dataTime['tests']['gaussian']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)] = {}
-                            data['tests']['gaussian']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)]['SVD'] = errBest.tolist()
-                            data['tests']['gaussian']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)]['norm2'] = norm2
-                            data['tests']['gaussian']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)]['normFro'] = normFro
-                            dataHere = data['tests']['gaussian']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)] 
-                            dataHereTime = dataTime['tests']['gaussian']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)] 
-                            errRand = np.zeros((nExp, 2, len(ls))) # Here we save the error from the random rank j approx
-                            timeRand = np.zeros((nExp, len(ls)))
-                        # Check if we have done the number of blocks experiment, otherwise create it
-                        if nBlocks not in dataHere:
-                            data['tests']['gaussian']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)][nBlocks] = {}
-                            dataTime['tests']['gaussian']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)][nBlocks] = {}
-                        dataHere = dataHere[nBlocks]
-                        dataHereTime = dataHereTime[nBlocks]
-                    for i3 in range(nExp):
-                        for i4 in range(len(ls)):
-                            seedLocal = random.randint(0, 100000)
-                            seedGlobal = random.randint(0, 100000)
-                            comm.Barrier()
-                            Asketch, _, t_G = gaussian_sketch_1d(np.ascontiguousarray( A ), ls[i4], comm, 
-                                                            side = 'right', seed = seedLocal, timings = True)
-                            comm.Barrier()
-                            if rank == 0:
-                                if not np.all(np.isfinite(Asketch)):
-                                    print("\n\n\n\nThere are nans in Asketch! \n\n\n\n")
-                                # Compute the RSVD low rank approximation and its error
-                                Q, _ = qr(Asketch, mode = 'reduced')
-                                if not np.all(np.isfinite(Q)):
-                                    print("\n\n\n\nThere are nans in Q! \n\n\n\n")
-                                B = Q.T @ A
-                                try:
-                                    if not np.all(np.isfinite(B)):
-                                        raise np.linalg.LinAlgError('non-finite values in sketch')
-                                    U, S, V = svd(B, full_matrices=False)
-                                    U = Q @ U
-                                    # Compute the errors
-                                    errRand[i3, 0, i4] = norm( A - U@np.diag(S)@V, 2 )
-                                    errRand[i3, 1, i4] = norm( A - U@np.diag(S)@V, 'fro' )
-                                except np.linalg.LinAlgError:
-                                    errRand[i3, 0, i4] = np.nan
-                                    errRand[i3, 1, i4] = np.nan
-                                    print('SVD did not converge, errors set to NaN')
-                                timeRand[i3, i4] = t_G
-                                print("GAUSSIAN",  
-                                    ", rank ", str(ls[i4]), "  2 NORM ",
-                                    "\n error 2: ", errRand[i3, 0, i4], 
-                                    "\n best   : ", errBest[0, i4],
-                                    "\n rel   2: ", errRand[i3, 0, i4]/norm2,
-                                    "\n relbest: ", errBest[0, i4]/norm2, "\n")
-                                print("GAUSSIAN",  
-                                    ", rank ", str(ls[i4]), " FROBENIUS NORM ",
-                                    "\n error fro: ", errRand[i3, 1, i4], 
-                                    "\n best     : ", errBest[1, i4],
-                                    "\n rel   fro: ", errRand[i3, 1, i4]/normFro,
-                                    "\n rel best : ", errBest[1, i4]/normFro, "\n")
-                                print(" Time to sketch ", t_G, " seconds\n")
-                    if rank == 0:
-                        # Save our results in the data frame
-                        dataHere = errRand.tolist()
-                        dataHereTime['times'] = timeRand.tolist()
-                        # Save to data and dataTime
-                        data['tests']['gaussian']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)][nBlocks] = dataHere
-                        dataTime['tests']['gaussian']['A' + str( matsAparam[i1] ) + 'm' + str( m) + 'n' + str( n ) + 'p' + str(p) + 'r' + str(r)][nBlocks] = dataHereTime
-                        # Save intermediate dataframes to avoid losing everything in case of crash
-                        saveFiles(data, dataTime)
-                        print("Saved intermediate results to json files\n")
-
-
-
+                    # Diagonal m x n: rows n and below are zero, so the RSVD errors are computed on the first n rows (exact)
+                    mReal = m if A[n:].any() else n
+                idleBarrier() # Other processors wait
+                leverageScores(mat_key, A, m, n)
+                runSketches(mat_key, A, m, n, errBest, norm2, normFro, mReal = mReal)
 
 
 
@@ -714,7 +507,7 @@ for i1 in range(len(matsAparam)):
 #         for ct in coherence_ts:
 #             m, n = sizesA[i2]
 #             r_A16 = int(r_frac * n)
-#             ls = [int(k_frac * m) for k_frac in k_fracs]
+#             ks, ls = targetRanks(n)
 #             A = np.zeros((1,1), dtype = np.float64)
 #             AT = np.zeros((1,1), dtype = np.float64)
 #             mat_key = 'A16m' + str(m) + 'n' + str(n) + 'rfrac' + str(round(r_frac,6)) + 'ct' + str(ct)
@@ -735,8 +528,8 @@ for i1 in range(len(matsAparam)):
 #                     print("\n\n Leverage score gap: ", np.max(lev_a16) - np.min(lev_a16), ' coherence: ', np.max(lev_a16))
 #                     norm2 = float(S_a16[0])
 #                     normFro = float(sqrt( np.sum(S_a16**2) ))
-#                     errBest[0, :] = np.array( [ S_a16[k+1] for k in ls ] )
-#                     errBest[1, :] = np.array( [ sqrt( np.sum(S_a16[k:]**2) ) for k in ls ] )
+#                     errBest[0, :] = np.array( [ S_a16[k] for k in ks ] )
+#                     errBest[1, :] = np.array( [ sqrt( np.sum(S_a16[k:]**2) ) for k in ks ] )
 #                     print("Finished SVD for A16")
 #             flagExcept = comm.bcast(flagExcept, root=0)
 #             if flagExcept:
@@ -799,8 +592,11 @@ for i1 in range(len(matsAparam)):
 #                                         try:
 #                                             if not np.all(np.isfinite(B)):
 #                                                 raise np.linalg.LinAlgError('non-finite values in sketch')
+#                                             # Truncate to the target rank k (the sketch has l >= k + OVERSAMPLE columns)
 #                                             U_b, S_b, V_b = svd(B, full_matrices=False)
-#                                             U_b = Q @ U_b
+#                                             U_b = Q @ U_b[:, :ks[i4]]
+#                                             S_b = S_b[:ks[i4]]
+#                                             V_b = V_b[:ks[i4], :]
 #                                             errRand[i3, 0, i4] = norm(A - U_b@np.diag(S_b)@V_b, 2)
 #                                             errRand[i3, 1, i4] = norm(A - U_b@np.diag(S_b)@V_b, 'fro')
 #                                         except np.linalg.LinAlgError:
@@ -809,13 +605,13 @@ for i1 in range(len(matsAparam)):
 #                                             print('SVD did not converge, errors set to NaN')
 #                                         timeRand[i3, i4] = t_c_hrht
 #                                         print("s: ", str(s),  
-#                                             ", rank ", str(ls[i4]), "  2 NORM ",
+#                                             ", rank ", str(ks[i4]), ", l ", str(ls[i4]), "  2 NORM ",
 #                                             "\n error 2: ", errRand[i3, 0, i4], 
 #                                             "\n best   : ", errBest[0, i4],
 #                                             "\n rel   2: ", errRand[i3, 0, i4]/norm2,
 #                                             "\n relbest: ", errBest[0, i4]/norm2, "\n")
 #                                         print("s: ", str(s),  
-#                                             ", rank ", str(ls[i4]), " FROBENIUS NORM ",
+#                                             ", rank ", str(ks[i4]), ", l ", str(ls[i4]), " FROBENIUS NORM ",
 #                                             "\n error fro: ", errRand[i3, 1, i4], 
 #                                             "\n best     : ", errBest[1, i4],
 #                                             "\n rel   fro: ", errRand[i3, 1, i4]/normFro,
@@ -865,8 +661,11 @@ for i1 in range(len(matsAparam)):
 #                                 try:
 #                                     if not np.all(np.isfinite(B)):
 #                                         raise np.linalg.LinAlgError('non-finite values in sketch')
+#                                     # Truncate to the target rank k (the sketch has l >= k + OVERSAMPLE columns)
 #                                     U_b, S_b, V_b = svd(B, full_matrices=False)
-#                                     U_b = Q @ U_b
+#                                     U_b = Q @ U_b[:, :ks[i4]]
+#                                     S_b = S_b[:ks[i4]]
+#                                     V_b = V_b[:ks[i4], :]
 #                                     errRand[i3, 0, i4] = norm(A - U_b@np.diag(S_b)@V_b, 2)
 #                                     errRand[i3, 1, i4] = norm(A - U_b@np.diag(S_b)@V_b, 'fro')
 #                                 except np.linalg.LinAlgError:
@@ -915,8 +714,11 @@ for i1 in range(len(matsAparam)):
 #                                 try:
 #                                     if not np.all(np.isfinite(B)):
 #                                         raise np.linalg.LinAlgError('non-finite values in sketch')
+#                                     # Truncate to the target rank k (the sketch has l >= k + OVERSAMPLE columns)
 #                                     U_b, S_b, V_b = svd(B, full_matrices=False)
-#                                     U_b = Q @ U_b
+#                                     U_b = Q @ U_b[:, :ks[i4]]
+#                                     S_b = S_b[:ks[i4]]
+#                                     V_b = V_b[:ks[i4], :]
 #                                     errRand[i3, 0, i4] = norm(A - U_b@np.diag(S_b)@V_b, 2)
 #                                     errRand[i3, 1, i4] = norm(A - U_b@np.diag(S_b)@V_b, 'fro')
 #                                 except np.linalg.LinAlgError:
@@ -925,13 +727,13 @@ for i1 in range(len(matsAparam)):
 #                                     print('SVD did not converge, errors set to NaN')
 #                                 timeRand[i3, i4] = t_S
 #                                 print("SPARSE STACK",  
-#                                         ", rank ", str(ls[i4]), "  2 NORM ",
+#                                         ", rank ", str(ks[i4]), ", l ", str(ls[i4]), "  2 NORM ",
 #                                         "\n error 2: ", errRand[i3, 0, i4], 
 #                                         "\n best   : ", errBest[0, i4],
 #                                         "\n rel   2: ", errRand[i3, 0, i4]/norm2,
 #                                         "\n relbest: ", errBest[0, i4]/norm2, "\n")
 #                                 print("SPARSE STACK",  
-#                                     ", rank ", str(ls[i4]), " FROBENIUS NORM ",
+#                                     ", rank ", str(ks[i4]), ", l ", str(ls[i4]), " FROBENIUS NORM ",
 #                                     "\n error fro: ", errRand[i3, 1, i4], 
 #                                     "\n best     : ", errBest[1, i4],
 #                                     "\n rel   fro: ", errRand[i3, 1, i4]/normFro,
@@ -973,8 +775,11 @@ for i1 in range(len(matsAparam)):
 #                             try:
 #                                 if not np.all(np.isfinite(B)):
 #                                     raise np.linalg.LinAlgError('non-finite values in sketch')
+#                                 # Truncate to the target rank k (the sketch has l >= k + OVERSAMPLE columns)
 #                                 U_b, S_b, V_b = svd(B, full_matrices=False)
-#                                 U_b = Q @ U_b
+#                                 U_b = Q @ U_b[:, :ks[i4]]
+#                                 S_b = S_b[:ks[i4]]
+#                                 V_b = V_b[:ks[i4], :]
 #                                 errRand[i3, 0, i4] = norm(A - U_b@np.diag(S_b)@V_b, 2)
 #                                 errRand[i3, 1, i4] = norm(A - U_b@np.diag(S_b)@V_b, 'fro')
 #                             except np.linalg.LinAlgError:
@@ -983,13 +788,13 @@ for i1 in range(len(matsAparam)):
 #                                 print('SVD did not converge, errors set to NaN')
 #                             timeRand[i3, i4] = t_G
 #                             print("GAUSSIAN",  
-#                                 ", rank ", str(ls[i4]), "  2 NORM ",
+#                                 ", rank ", str(ks[i4]), ", l ", str(ls[i4]), "  2 NORM ",
 #                                 "\n error 2: ", errRand[i3, 0, i4], 
 #                                 "\n best   : ", errBest[0, i4],
 #                                 "\n rel   2: ", errRand[i3, 0, i4]/norm2,
 #                                 "\n relbest: ", errBest[0, i4]/norm2, "\n")
 #                             print("GAUSSIAN",  
-#                                 ", rank ", str(ls[i4]), " FROBENIUS NORM ",
+#                                 ", rank ", str(ks[i4]), ", l ", str(ls[i4]), " FROBENIUS NORM ",
 #                                 "\n error fro: ", errRand[i3, 1, i4], 
 #                                 "\n best     : ", errBest[1, i4],
 #                                 "\n rel   fro: ", errRand[i3, 1, i4]/normFro,
@@ -1007,16 +812,17 @@ for i1 in range(len(matsAparam)):
 ####################################################
 ### V MATRICES (semi-orthogonal test matrices)
 
-flag = True
-flagExcept = False
-
 for i1 in range(len(matsV)):
     for i2 in range(len(sizesV)):
         m, n = sizesV[i2]
-        ls = [int(k_frac * m) for k_frac in k_fracs]
-        A = np.zeros((1,1), dtype = np.float64)
-        AT = np.zeros((1,1), dtype = np.float64)
         mat_key = 'V' + str(matsV[i1]) + 'm' + str(m) + 'n' + str(n)
+        if nLeft(mat_key, True) == 0:
+            if rank == 0:
+                print("\nAll experiments of " + mat_key + " with " + nBlocks + " already saved, skipping\n")
+            continue
+        A = np.zeros((1,1), dtype = np.float64)
+        errBest, norm2, normFro = None, None, None
+        flagExcept = False
         if rank == 0:
             print("\n\n\nTesting V matrix V" + str(matsV[i1]) + " of size " + str(sizesV[i2]) + "\n")
             try:
@@ -1026,1026 +832,93 @@ for i1 in range(len(matsV)):
                 print("Error creating V" + str(matsV[i1]) + ": " + str(e) + "\n")
                 flagExcept = True
             if not flagExcept:
-                AT = np.ascontiguousarray(A.T)
-                A = np.nan_to_num(A)
+                A = np.ascontiguousarray(np.nan_to_num(A))
                 # Semi-orthogonal: all singular values = 1
+                ks, _ = targetRanks(n)
                 norm2 = 1.0
                 normFro = float(sqrt(float(n)))
-                errBest = np.zeros( (2, len(ls)) )
-                errBest[0, :] = np.array( [ 1.0 for k in ls ] )
-                errBest[1, :] = np.array( [ sqrt(max(0.0, float(n - k))) for k in ls ] )
+                errBest = np.array( [ [ 1.0 for k in ks ], [ sqrt(max(0.0, float(n - k))) for k in ks ] ] )
                 print("V" + str(matsV[i1]) + " norm2=" + str(norm2) + " normFro=" + str(normFro))
+        idleBarrier()
         flagExcept = comm.bcast(flagExcept, root=0)
         if flagExcept:
-            flagExcept = False
             continue
         m = comm.bcast(m, root=0)
         n = comm.bcast(n, root=0)
-        ls = [int(k_frac * m) for k_frac in k_fracs]
         comm.Barrier()
-        # Leverage scores of A after block Hadamard (c_hrht first step)
-        if m % size == 0 and ((m // size) & (m // size - 1)) == 0: # FWHT needs a power of two block size
-            A_had_lev, _ = c_rand_hadamard_cpp(A, m, n, comm, seedLocal=166297)
-            if rank == 0:
-                try:
-                    if not np.all(np.isfinite(A_had_lev)):
-                        raise np.linalg.LinAlgError('non-finite values')
-                    U_lev, _, _ = svd(A_had_lev, full_matrices=False)
-                    if mat_key not in dataLev:
-                        dataLev[mat_key] = {}
-                    levScores = (U_lev**2).sum(axis=1)
-                    dataLev[mat_key][nBlocks] = np.max(levScores) - np.min(levScores)
-                    saveLev(dataLev)
-                except np.linalg.LinAlgError:
-                    print('SVD for leverage scores did not converge, skipping')
-        if 'bhlsh' in sketchings:
-            if rank == 0:
-                print(" \n\n       BHLSH \n\n ")
-                if mat_key not in data['tests']['bhlsh']:
-                    data['tests']['bhlsh'][mat_key] = {}
-                    dataTime['tests']['bhlsh'][mat_key] = {}
-                    data['tests']['bhlsh'][mat_key]['SVD'] = errBest.tolist()
-                    data['tests']['bhlsh'][mat_key]['norm2'] = norm2
-                    data['tests']['bhlsh'][mat_key]['normFro'] = normFro
-                dataHere = data['tests']['bhlsh'][mat_key]
-                dataHereTime = dataTime['tests']['bhlsh'][mat_key]
-                if nBlocks not in dataHere:
-                    data['tests']['bhlsh'][mat_key][nBlocks] = {}
-                    dataTime['tests']['bhlsh'][mat_key][nBlocks] = {}
-                dataHere = dataHere[nBlocks]
-                dataHereTime = dataHereTime[nBlocks]
-            flag = comm.bcast(flag, root=0)
-            if flag:
-                for s in s_values:
-                    if rank == 0:
-                        errRand = np.zeros((nExp, 2, len(ls)))
-                        timeRand = np.zeros((nExp, len(ls)))
-                        dilRand = np.zeros((nExp, 2, len(ls)))
-                        if 's' + str(s) not in dataHere:
-                            dataHere['s' + str(s)] = {}
-                            dataHereTime['s' + str(s)] = {}
-                    flag = comm.bcast(flag, root=0)
-                    if flag:
-                        for i3 in range(nExp):
-                            for i4 in range(len(ls)):
-                                seedLocal = random.randint(0, 100000)
-                                seedGlobal = random.randint(0, 100000)
-                                Asketch, t_c_hrht = c_hrht_cpp(AT, n, m, min(n, ls[i4]), comm, seedLocal=seedLocal, seedGlobal=seedGlobal, zeta=s)
-                                if rank == 0:
-                                    try:
-                                        if not np.all(np.isfinite(Asketch)):
-                                            raise np.linalg.LinAlgError('non-finite values in Asketch')
-                                        sv_sk = np.linalg.svd(Asketch, compute_uv=False)
-                                        dilRand[i3, 0, i4] = float(sv_sk[-1])
-                                        dilRand[i3, 1, i4] = float(sv_sk[0])
-                                        if len(sv_sk) < min( Asketch.shape ):
-                                            dilRand[i3, 0, i4] = 0.0 # Means we lost singular values
-                                    except np.linalg.LinAlgError:
-                                        dilRand[i3, 0, i4] = np.nan
-                                        dilRand[i3, 1, i4] = np.nan
-                                        print('SVD of sketch did not converge, dilation set to NaN')
-                                    Asketch = Asketch.T
-                                    Q, _ = qr(Asketch, mode='reduced')
-                                    B = Q.T @ A
-                                    try:
-                                        if not np.all(np.isfinite(B)):
-                                            raise np.linalg.LinAlgError('non-finite values in sketch')
-                                        U_b, S_b, V_b = svd(B, full_matrices=False)
-                                        U_b = Q @ U_b
-                                        errRand[i3, 0, i4] = norm(A - U_b@np.diag(S_b)@V_b, 2)
-                                        errRand[i3, 1, i4] = norm(A - U_b@np.diag(S_b)@V_b, 'fro')
-                                    except np.linalg.LinAlgError:
-                                        errRand[i3, 0, i4] = np.nan
-                                        errRand[i3, 1, i4] = np.nan
-                                        print('SVD did not converge, errors set to NaN')
-                                    timeRand[i3, i4] = t_c_hrht
-                                    print("s: ", str(s),  
-                                        ", rank ", str(ls[i4]), "  2 NORM ",
-                                        "\n error 2: ", errRand[i3, 0, i4], 
-                                        "\n best   : ", errBest[0, i4],
-                                        "\n rel   2: ", errRand[i3, 0, i4]/norm2,
-                                        "\n relbest: ", errBest[0, i4]/norm2, "\n")
-                                    print("s: ", str(s),  
-                                        ", rank ", str(ls[i4]), " FROBENIUS NORM ",
-                                        "\n error fro: ", errRand[i3, 1, i4], 
-                                        "\n best     : ", errBest[1, i4],
-                                        "\n rel   fro: ", errRand[i3, 1, i4]/normFro,
-                                        "\n rel best : ", errBest[1, i4]/normFro, "\n")
-                                    print("Dilation: ", dilRand[i3, 0, i4], " | ", dilRand[i3, 1, i4])
-                                    print("\n Time to sketch ", t_c_hrht, " seconds\n")
-                    if rank == 0:
-                        dataHere['s' + str(s)] = errRand.tolist()
-                        dataHereTime['s' + str(s)]['m'] = m
-                        dataHereTime['s' + str(s)]['n'] = n
-                        dataHereTime['s' + str(s)]['times'] = timeRand.tolist()
-                        if mat_key not in dataDil['tests']['bhlsh']:
-                            dataDil['tests']['bhlsh'][mat_key] = {}
-                        if nBlocks not in dataDil['tests']['bhlsh'][mat_key]:
-                            dataDil['tests']['bhlsh'][mat_key][nBlocks] = {}
-                        dataDil['tests']['bhlsh'][mat_key][nBlocks]['s' + str(s)] = dilRand.tolist()
-            if rank == 0:
-                data['tests']['bhlsh'][mat_key][nBlocks] = dataHere
-                dataTime['tests']['bhlsh'][mat_key][nBlocks] = dataHereTime
-                saveFiles(data, dataTime)
-                saveDil(dataDil)
-                print("Saved intermediate results\n")
-        if 'rkw' in sketchings:
-            nRoundsList = rkw_nRounds(n // size) # Same order as RKW_FACTORS, AT has n rows
-            if rank == 0:
-                print(" \n\n       1D-RKW, nRounds = " + str(nRoundsList) + " \n\n ")
-                if mat_key not in data['tests']['rkw']:
-                    data['tests']['rkw'][mat_key] = {}
-                    dataTime['tests']['rkw'][mat_key] = {}
-                    data['tests']['rkw'][mat_key]['SVD'] = errBest.tolist()
-                    data['tests']['rkw'][mat_key]['norm2'] = norm2
-                    data['tests']['rkw'][mat_key]['normFro'] = normFro
-                dataHere = data['tests']['rkw'][mat_key]
-                dataHereTime = dataTime['tests']['rkw'][mat_key]
-                if nBlocks not in dataHere:
-                    data['tests']['rkw'][mat_key][nBlocks] = {}
-                    dataTime['tests']['rkw'][mat_key][nBlocks] = {}
-                dataHere = dataHere[nBlocks]
-                dataHereTime = dataHereTime[nBlocks]
-                dataHere['nRounds'] = nRoundsList
-                dataHereTime['nRounds'] = nRoundsList
-            flag = comm.bcast(flag, root=0)
-            if flag:
-                for i_f in range(len(RKW_FACTORS)):
-                    nRounds = nRoundsList[i_f]
-                    for s in s_values:
-                        if rank == 0:
-                            errRand = np.zeros((nExp, 2, len(ls)))
-                            timeRand = np.zeros((nExp, len(ls)))
-                            dilRand = np.zeros((nExp, 2, len(ls)))
-                            if rkw_tag(RKW_FACTORS[i_f]) + '_s' + str(s) not in dataHere:
-                                dataHere[rkw_tag(RKW_FACTORS[i_f]) + '_s' + str(s)] = {}
-                                dataHereTime[rkw_tag(RKW_FACTORS[i_f]) + '_s' + str(s)] = {}
-                        flag = comm.bcast(flag, root=0)
-                        if flag:
-                            for i3 in range(nExp):
-                                for i4 in range(len(ls)):
-                                    seedLocal = random.randint(0, 100000)
-                                    seedGlobal = random.randint(0, 100000)
-                                    Asketch, t_rkw = rkw_1d_cpp(AT, n, m, min(n, ls[i4]), comm, nRounds, seedLocal=seedLocal, seedGlobal=seedGlobal, zeta=s)
-                                    if rank == 0:
-                                        try:
-                                            if not np.all(np.isfinite(Asketch)):
-                                                raise np.linalg.LinAlgError('non-finite values in Asketch')
-                                            sv_sk = np.linalg.svd(Asketch, compute_uv=False)
-                                            dilRand[i3, 0, i4] = float(sv_sk[-1])
-                                            dilRand[i3, 1, i4] = float(sv_sk[0])
-                                            if len(sv_sk) < min( Asketch.shape ):
-                                                dilRand[i3, 0, i4] = 0.0 # Means we lost singular values
-                                        except np.linalg.LinAlgError:
-                                            dilRand[i3, 0, i4] = np.nan
-                                            dilRand[i3, 1, i4] = np.nan
-                                            print('SVD of sketch did not converge, dilation set to NaN')
-                                        Asketch = Asketch.T
-                                        Q, _ = qr(Asketch, mode='reduced')
-                                        B = Q.T @ A
-                                        try:
-                                            if not np.all(np.isfinite(B)):
-                                                raise np.linalg.LinAlgError('non-finite values in sketch')
-                                            U_b, S_b, V_b = svd(B, full_matrices=False)
-                                            U_b = Q @ U_b
-                                            errRand[i3, 0, i4] = norm(A - U_b@np.diag(S_b)@V_b, 2)
-                                            errRand[i3, 1, i4] = norm(A - U_b@np.diag(S_b)@V_b, 'fro')
-                                        except np.linalg.LinAlgError:
-                                            errRand[i3, 0, i4] = np.nan
-                                            errRand[i3, 1, i4] = np.nan
-                                            print('SVD did not converge, errors set to NaN')
-                                        timeRand[i3, i4] = t_rkw
-                                        print("nRounds: ", nRounds, " s: ", str(s),  
-                                            ", rank ", str(ls[i4]), "  2 NORM ",
-                                            "\n error 2: ", errRand[i3, 0, i4], 
-                                            "\n best   : ", errBest[0, i4],
-                                            "\n rel   2: ", errRand[i3, 0, i4]/norm2,
-                                            "\n relbest: ", errBest[0, i4]/norm2, "\n")
-                                        print("nRounds: ", nRounds, " s: ", str(s),  
-                                            ", rank ", str(ls[i4]), " FROBENIUS NORM ",
-                                            "\n error fro: ", errRand[i3, 1, i4], 
-                                            "\n best     : ", errBest[1, i4],
-                                            "\n rel   fro: ", errRand[i3, 1, i4]/normFro,
-                                            "\n rel best : ", errBest[1, i4]/normFro, "\n")
-                                        print("Dilation: ", dilRand[i3, 0, i4], " | ", dilRand[i3, 1, i4])
-                                        print("\n Time to sketch ", t_rkw, " seconds\n")
-                        if rank == 0:
-                            dataHere[rkw_tag(RKW_FACTORS[i_f]) + '_s' + str(s)] = errRand.tolist()
-                            dataHereTime[rkw_tag(RKW_FACTORS[i_f]) + '_s' + str(s)]['m'] = m
-                            dataHereTime[rkw_tag(RKW_FACTORS[i_f]) + '_s' + str(s)]['n'] = n
-                            dataHereTime[rkw_tag(RKW_FACTORS[i_f]) + '_s' + str(s)]['times'] = timeRand.tolist()
-                            if mat_key not in dataDil['tests']['rkw']:
-                                dataDil['tests']['rkw'][mat_key] = {}
-                            if nBlocks not in dataDil['tests']['rkw'][mat_key]:
-                                dataDil['tests']['rkw'][mat_key][nBlocks] = {}
-                            dataDil['tests']['rkw'][mat_key][nBlocks][rkw_tag(RKW_FACTORS[i_f]) + '_s' + str(s)] = dilRand.tolist()
-                            dataDil['tests']['rkw'][mat_key][nBlocks]['nRounds'] = nRoundsList
-            if rank == 0:
-                data['tests']['rkw'][mat_key][nBlocks] = dataHere
-                dataTime['tests']['rkw'][mat_key][nBlocks] = dataHereTime
-                saveFiles(data, dataTime)
-                saveDil(dataDil)
-                print("Saved intermediate results\n")
-        if 'bd-hrht' in sketchings:
-            if rank == 0:
-                print(" \n\n       bd-hrht \n\n ")
-                if mat_key not in data['tests']['bd-hrht']:
-                    data['tests']['bd-hrht'][mat_key] = {}
-                    dataTime['tests']['bd-hrht'][mat_key] = {}
-                    data['tests']['bd-hrht'][mat_key]['SVD'] = errBest.tolist()
-                    data['tests']['bd-hrht'][mat_key]['norm2'] = norm2
-                    data['tests']['bd-hrht'][mat_key]['normFro'] = normFro
-                dataHere = data['tests']['bd-hrht'][mat_key]
-                dataHereTime = dataTime['tests']['bd-hrht'][mat_key]
-                if nBlocks not in dataHere:
-                    data['tests']['bd-hrht'][mat_key][nBlocks] = {}
-                    dataTime['tests']['bd-hrht'][mat_key][nBlocks] = {}
-                dataHere = dataHere[nBlocks]
-                dataHereTime = dataHereTime[nBlocks]
-            if rank == 0:
-                dilRand = np.zeros((nExp, 2, len(ls)))
-            for s in s_values:
-                if rank == 0:
-                    errRand = np.zeros((nExp, 2, len(ls)))
-                    timeRand = np.zeros((nExp, len(ls)))
-                for i3 in range(nExp):
-                    for i4 in range(len(ls)):
-                        seedLocal = random.randint(0, 100000)
-                        seedGlobal = random.randint(0, 100000)
-                        comm.Barrier()
-                        Asketch, t_BD = bd_hrht_cpp(AT, n, m, min(n, ls[i4]), comm, seedLocal=seedLocal, seedGlobal=seedGlobal, zeta=s)
-                        comm.Barrier()
-                        if rank == 0:
-                            try:
-                                if not np.all(np.isfinite(Asketch)):
-                                    raise np.linalg.LinAlgError('non-finite values in Asketch')
-                                sv_sk = np.linalg.svd(Asketch, compute_uv=False)
-                                dilRand[i3, 0, i4] = float(sv_sk[-1])
-                                dilRand[i3, 1, i4] = float(sv_sk[0])
-                                if len(sv_sk) < min( Asketch.shape ):
-                                            dilRand[i3, 0, i4] = 0.0 # Means we lost singular values
-                            except np.linalg.LinAlgError:
-                                dilRand[i3, 0, i4] = np.nan
-                                dilRand[i3, 1, i4] = np.nan
-                                print('SVD of sketch did not converge, dilation set to NaN')
-                            Asketch = Asketch.T
-                            Q, _ = qr(Asketch, mode='reduced')
-                            B = Q.T @ A
-                            try:
-                                if not np.all(np.isfinite(B)):
-                                    raise np.linalg.LinAlgError('non-finite values in sketch')
-                                U_b, S_b, V_b = svd(B, full_matrices=False)
-                                U_b = Q @ U_b
-                                errRand[i3, 0, i4] = norm(A - U_b@np.diag(S_b)@V_b, 2)
-                                errRand[i3, 1, i4] = norm(A - U_b@np.diag(S_b)@V_b, 'fro')
-                            except np.linalg.LinAlgError:
-                                errRand[i3, 0, i4] = np.nan
-                                errRand[i3, 1, i4] = np.nan
-                                print('SVD did not converge, errors set to NaN')
-                            timeRand[i3, i4] = t_BD
-                            print("bd-hrht",  
-                                ", rank ", str(ls[i4]), "  2 NORM ",
-                                "\n error 2: ", errRand[i3, 0, i4], 
-                                "\n best   : ", errBest[0, i4],
-                                "\n rel   2: ", errRand[i3, 0, i4]/norm2,
-                                "\n relbest: ", errBest[0, i4]/norm2, "\n")
-                            print("bd-hrht",  
-                                ", rank ", str(ls[i4]), " FROBENIUS NORM ",
-                                "\n error fro: ", errRand[i3, 1, i4], 
-                                "\n best     : ", errBest[1, i4],
-                                "\n rel   fro: ", errRand[i3, 1, i4]/normFro,
-                                "\n rel best : ", errBest[1, i4]/normFro, "\n")
-                            print("Dilation: ", dilRand[i3, 0, i4], " | ", dilRand[i3, 1, i4])
-                            print("\n Time to sketch ", t_BD, " seconds\n")
-                if rank == 0:
-                    s_key = 's' + str(s)
-                    data['tests']['bd-hrht'][mat_key][nBlocks][s_key] = errRand.tolist()
-                    dataTime['tests']['bd-hrht'][mat_key][nBlocks][s_key] = {'times': timeRand.tolist()}
-                    if mat_key not in dataDil['tests']['bd-hrht']:
-                        dataDil['tests']['bd-hrht'][mat_key] = {}
-                    dataDil['tests']['bd-hrht'][mat_key][nBlocks] = dilRand.tolist()
-                    saveFiles(data, dataTime)
-                    saveDil(dataDil)
-                    print("Saved intermediate results\n")
-        if 'sparseStack' in sketchings:
-            if rank == 0:
-                print(" \n\n       sparseStack \n\n ")
-                if mat_key not in data['tests']['sparseStack']:
-                    data['tests']['sparseStack'][mat_key] = {}
-                    dataTime['tests']['sparseStack'][mat_key] = {}
-                    data['tests']['sparseStack'][mat_key]['SVD'] = errBest.tolist()
-                    data['tests']['sparseStack'][mat_key]['norm2'] = norm2
-                    data['tests']['sparseStack'][mat_key]['normFro'] = normFro
-                dataHere = data['tests']['sparseStack'][mat_key]
-                dataHereTime = dataTime['tests']['sparseStack'][mat_key]
-                if nBlocks not in dataHere:
-                    data['tests']['sparseStack'][mat_key][nBlocks] = {}
-                    dataTime['tests']['sparseStack'][mat_key][nBlocks] = {}
-                dataHere = dataHere[nBlocks]
-                dataHereTime = dataHereTime[nBlocks]
-            if rank == 0:
-                dilRand = np.zeros((nExp, 2, len(ls)))
-            for s in s_values:
-                if rank == 0:
-                    errRand = np.zeros((nExp, 2, len(ls)))
-                    timeRand = np.zeros((nExp, len(ls)))
-                for i3 in range(nExp):
-                    for i4 in range(len(ls)):
-                        seedLocal = random.randint(0, 100000)
-                        seedGlobal = random.randint(0, 100000)
-                        comm.Barrier()
-                        Asketch, _, t_S = sparse_stack(AT, n, m, min(n, ls[i4]), comm, side='left',
-                                                       zeta=s, seed=seedLocal, testing=False, timings=True)
-                        comm.Barrier()
-                        if rank == 0:
-                            try:
-                                if not np.all(np.isfinite(Asketch)):
-                                    raise np.linalg.LinAlgError('non-finite values in Asketch')
-                                sv_sk = np.linalg.svd(Asketch, compute_uv=False)
-                                dilRand[i3, 0, i4] = float(sv_sk[-1])
-                                dilRand[i3, 1, i4] = float(sv_sk[0])
-                                if len(sv_sk) < min( Asketch.shape ):
-                                            dilRand[i3, 0, i4] = 0.0 # Means we lost singular values
-                            except np.linalg.LinAlgError:
-                                dilRand[i3, 0, i4] = np.nan
-                                dilRand[i3, 1, i4] = np.nan
-                                print('SVD of sketch did not converge, dilation set to NaN')
-                            Asketch = Asketch.T
-                            Q, _ = qr(Asketch, mode='reduced')
-                            B = Q.T @ A
-                            try:
-                                if not np.all(np.isfinite(B)):
-                                    raise np.linalg.LinAlgError('non-finite values in sketch')
-                                U_b, S_b, V_b = svd(B, full_matrices=False)
-                                U_b = Q @ U_b
-                                errRand[i3, 0, i4] = norm(A - U_b@np.diag(S_b)@V_b, 2)
-                                errRand[i3, 1, i4] = norm(A - U_b@np.diag(S_b)@V_b, 'fro')
-                            except np.linalg.LinAlgError:
-                                errRand[i3, 0, i4] = np.nan
-                                errRand[i3, 1, i4] = np.nan
-                                print('SVD did not converge, errors set to NaN')
-                            timeRand[i3, i4] = t_S
-                            print("SPARSE STACK",  
-                                ", rank ", str(ls[i4]), "  2 NORM ",
-                                "\n error 2: ", errRand[i3, 0, i4], 
-                                "\n best   : ", errBest[0, i4],
-                                "\n rel   2: ", errRand[i3, 0, i4]/norm2,
-                                "\n relbest: ", errBest[0, i4]/norm2, "\n")
-                            print("SPARSE STACK",  
-                                ", rank ", str(ls[i4]), " FROBENIUS NORM ",
-                                "\n error fro: ", errRand[i3, 1, i4], 
-                                "\n best     : ", errBest[1, i4],
-                                "\n rel   fro: ", errRand[i3, 1, i4]/normFro,
-                                "\n rel best : ", errBest[1, i4]/normFro, "\n")
-                            print("Dilation: ", dilRand[i3, 0, i4], " | ", dilRand[i3, 1, i4])
-                            print("\n Time to sketch ", t_S, " seconds\n")
-                if rank == 0:
-                    s_key = 's' + str(s)
-                    data['tests']['sparseStack'][mat_key][nBlocks][s_key] = errRand.tolist()
-                    dataTime['tests']['sparseStack'][mat_key][nBlocks][s_key] = {'times': timeRand.tolist()}
-                    if mat_key not in dataDil['tests']['sparseStack']:
-                        dataDil['tests']['sparseStack'][mat_key] = {}
-                    dataDil['tests']['sparseStack'][mat_key][nBlocks] = dilRand.tolist()
-                    saveFiles(data, dataTime)
-                    saveDil(dataDil)
-                    print("Saved intermediate results\n")
-        if 'gaussian' in sketchings:
-            if rank == 0:
-                print(" \n\n       gaussian \n\n ")
-                if mat_key not in data['tests']['gaussian']:
-                    data['tests']['gaussian'][mat_key] = {}
-                    dataTime['tests']['gaussian'][mat_key] = {}
-                    data['tests']['gaussian'][mat_key]['SVD'] = errBest.tolist()
-                    data['tests']['gaussian'][mat_key]['norm2'] = norm2
-                    data['tests']['gaussian'][mat_key]['normFro'] = normFro
-                dataHere = data['tests']['gaussian'][mat_key]
-                dataHereTime = dataTime['tests']['gaussian'][mat_key]
-                if nBlocks not in dataHere:
-                    data['tests']['gaussian'][mat_key][nBlocks] = {}
-                    dataTime['tests']['gaussian'][mat_key][nBlocks] = {}
-                dataHere = dataHere[nBlocks]
-                dataHereTime = dataHereTime[nBlocks]
-            if rank == 0:
-                dilRand = np.zeros((nExp, 2, len(ls)))
-            for i3 in range(nExp):
-                for i4 in range(len(ls)):
-                    seedLocal = random.randint(0, 100000)
-                    seedGlobal = random.randint(0, 100000)
-                    comm.Barrier()
-                    Asketch, _, t_G = gaussian_sketch_1d(np.ascontiguousarray(A), min(n, ls[i4]), comm,
-                                                         side='right', seed=seedLocal, timings=True)
-                    comm.Barrier()
-                    if rank == 0:
-                        try:
-                            if not np.all(np.isfinite(Asketch)):
-                                raise np.linalg.LinAlgError('non-finite values in Asketch')
-                            sv_sk = np.linalg.svd(Asketch, compute_uv=False)
-                            dilRand[i3, 0, i4] = float(sv_sk[-1])
-                            dilRand[i3, 1, i4] = float(sv_sk[0])
-                            if len(sv_sk) < min( Asketch.shape ):
-                                            dilRand[i3, 0, i4] = 0.0 # Means we lost singular values
-                        except np.linalg.LinAlgError:
-                            dilRand[i3, 0, i4] = np.nan
-                            dilRand[i3, 1, i4] = np.nan
-                            print('SVD of sketch did not converge, dilation set to NaN')
-                        Q, _ = qr(Asketch, mode='reduced')
-                        B = Q.T @ A
-                        try:
-                            if not np.all(np.isfinite(B)):
-                                raise np.linalg.LinAlgError('non-finite values in sketch')
-                            U_b, S_b, V_b = svd(B, full_matrices=False)
-                            U_b = Q @ U_b
-                            errRand[i3, 0, i4] = norm(A - U_b@np.diag(S_b)@V_b, 2)
-                            errRand[i3, 1, i4] = norm(A - U_b@np.diag(S_b)@V_b, 'fro')
-                        except np.linalg.LinAlgError:
-                            errRand[i3, 0, i4] = np.nan
-                            errRand[i3, 1, i4] = np.nan
-                            print('SVD did not converge, errors set to NaN')
-                        timeRand[i3, i4] = t_G
-                        print("GAUSSIAN",  
-                            ", rank ", str(ls[i4]), "  2 NORM ",
-                            "\n error 2: ", errRand[i3, 0, i4], 
-                            "\n best   : ", errBest[0, i4],
-                            "\n rel   2: ", errRand[i3, 0, i4]/norm2,
-                            "\n relbest: ", errBest[0, i4]/norm2, "\n")
-                        print("GAUSSIAN",  
-                            ", rank ", str(ls[i4]), " FROBENIUS NORM ",
-                            "\n error fro: ", errRand[i3, 1, i4], 
-                            "\n best     : ", errBest[1, i4],
-                            "\n rel   fro: ", errRand[i3, 1, i4]/normFro,
-                            "\n rel best : ", errBest[1, i4]/normFro, "\n")
-                        print("Dilation: ", dilRand[i3, 0, i4], " | ", dilRand[i3, 1, i4])
-                        print("\n Time to sketch ", t_G, " seconds\n")
-            if rank == 0:
-                data['tests']['gaussian'][mat_key][nBlocks] = errRand.tolist()
-                dataTime['tests']['gaussian'][mat_key][nBlocks] = {'times': timeRand.tolist()}
-                if mat_key not in dataDil['tests']['gaussian']:
-                    dataDil['tests']['gaussian'][mat_key] = {}
-                dataDil['tests']['gaussian'][mat_key][nBlocks] = dilRand.tolist()
-                saveFiles(data, dataTime)
-                saveDil(dataDil)
-                print("Saved intermediate results\n")
+        leverageScores(mat_key, A, m, n)
+        runSketches(mat_key, A, m, n, errBest, norm2, normFro, withDil = True)
+
 
 ####################################################
 ####################################################
 ### MATRICES FROM SUITESPARSE
 
-flag = True
-flagExcept = False
-m, n = 0, 0
-
-
 for i1 in range(len(matsS)):
+    mat_key = 'S' + str( matsS[i1] )
+    if nLeft(mat_key, False) == 0:
+        if rank == 0:
+            print("\nAll experiments of " + mat_key + " with " + nBlocks + " already saved, skipping\n")
+        continue
     A = np.zeros((1,1), dtype = np.float64)
-    AT = np.zeros((1,1), dtype = np.float64)
+    errBest, norm2, normFro = None, None, None
+    m, n = 0, 0
+    flagExcept = False
     if rank == 0:
         print("\n\n\nTesting matrix from SuiteSparse S" + str(matsS[i1]) + "\n")
-        A, _ = createTestMatrix(test = int( matsS[i1] ), mode = "ss")
-        m, n = A.shape
-        ls = [int(k_frac * m) for k_frac in k_fracs]
-        print("Matrix loaded of size ", A.shape, ", target ranks:", ls, "\n\n")
-        if( np.isnan(A).any() ):
+        A0, _ = createTestMatrix(test = int( matsS[i1] ), mode = "ss")
+        if( np.isnan(A0).any() ):
             print("\n\n\n\nThere are nans in A! \n\n\n\n")
-        if( np.isinf(A).any() ):
+        if( np.isinf(A0).any() ):
             print("\n\n\n\nThere are infs in A! \n\n\n\n")
-        A = np.nan_to_num(A) # Just in case there are nans in the matrix, we replace them by zeros
-        AT = np.ascontiguousarray(A.T)
-        # See if we've done experiments with this matrix before, if so we skip the SVD computation and just load the best errors from the data frame
-        # if ('S' + str( matsS[i1] ) in data['tests']['bhlsh']):
-        #     errBest = np.array( data['tests']['bhlsh']['S' + str( matsS[i1] )]['SVD'] )
-        #     norm2 = data['tests']['bhlsh']['S' + str( matsS[i1] )]['norm2']
-        #     normFro = data['tests']['bhlsh']['S' + str( matsS[i1] )]['normFro']
-        # elif( 'S' + str( matsS[i1] ) in data['tests']['sparseStack']):
-        #         errBest = np.array( data['tests']['sparseStack']['S' + str( matsS[i1] )]['SVD'] )
-        #         norm2 = data['tests']['sparseStack']['S' + str( matsS[i1] )]['norm2']
-        #         normFro = data['tests']['sparseStack']['S' + str( matsS[i1] )]['normFro']
-        # elif( 'S' + str( matsS[i1] ) in data['tests']['gaussian']):
-        #         errBest = np.array( data['tests']['gaussian']['S' + str( matsS[i1] )]['SVD'] )
-        #         norm2 = data['tests']['gaussian']['S' + str( matsS[i1] )]['norm2']
-        #         normFro = data['tests']['gaussian']['S' + str( matsS[i1] )]['normFro']
-        # elif( 'S' + str( matsS[i1] ) in data['tests']['bd-hrht']):
-        #         errBest = np.array( data['tests']['bd-hrht']['S' + str( matsS[i1] )]['SVD'] )
-        #         norm2 = data['tests']['bd-hrht']['S' + str( matsS[i1] )]['norm2']
-        #         normFro = data['tests']['bd-hrht']['S' + str( matsS[i1] )]['normFro']
-        if True:
-            errBest = np.zeros( (2, len(ls) ) ) # Here we save the error from the best rank j approx via SVD
-            norm2 = norm(A, 2)
-            normFro = norm(A, 'fro')
+        A0 = np.nan_to_num(A0) # Just in case there are nans in the matrix, we replace them by zeros
+        # Zero padding (zero rows/columns keep the singular values): n up to a multiple of 64, m (the
+        # contracted dimension) up to the next power of two, as the FWHT in bhlsh and bd-hrht needs blocks of
+        # m / size rows with a power of two size. The zero rows go at the bottom
+        mReal = A0.shape[0]
+        n = -(-A0.shape[1] // 64) * 64
+        ks, ls = targetRanks(n)
+        m = 1 << (mReal - 1).bit_length()
+        A = np.zeros((m, n), dtype = np.float64)
+        A[:mReal, :A0.shape[1]] = A0
+        del A0
+        print("Matrix loaded of size ", (mReal, n), ", padded with zero rows to ", A.shape,
+              ", target ranks:", ks, ", sketch sizes:", ls, "\n\n")
+        saved = savedBest(mat_key, len(ks))
+        if saved is not None:
+            # Done by an earlier run: skip the SVD of A
+            errBest, norm2, normFro = saved
+            print("Best errors read from " + fName + "\n")
+        else:
+            # Only the singular values of A are needed: best rank-k errors and norm2 = S[0]
             try:
                 start = time.time()
-                U, S, Vt = svd(A, full_matrices=False)
-                end = time.time() - start
-                print("SVD done in ", end, " seconds")
-                print("2 Norm: ", norm2, " Frobenius norm: ", normFro, "\n")
-                flagExcept = False
+                S = svd(A[:mReal], compute_uv=False)
+                print("SVD done in ", time.time() - start, " seconds")
             except Exception as e:
                 print("\n\n\n\nSVD failed with error: ", str(e), "\nTrying with QR\n\n\n\n\n")
                 try:
                     start = time.time()
-                    Q, R = qr(A)
-                    nz = np.where(np.diag(R) == 0 )[0] # Where in the diagonal we have zeros
-                    R_nz = R[0:nz[0], 0:nz[0]] # Remove those zero blocks
-                    U, S, Vt = svd(R, full_matrices=False)
-                    U = Q @ U
-                    end = time.time() - start
-                    print("QR + SVD done in ", end, " seconds")
-                    print("2 Norm: ", norm2, " Frobenius norm: ", normFro, "\n")
-                    flagExcept = False
+                    R = qr(A[:mReal], mode = 'r')
+                    S = svd(R, compute_uv=False)
+                    print("QR + SVD done in ", time.time() - start, " seconds")
                 except Exception:
                     flagExcept = True
-                    continue
-            errBest[0, :] = np.array( [ S[k+1] for k in ls  ] )
-            errBest[1, :] = np.array( [ sqrt( np.sum(S[k:]**2) ) for k in ls ] )
+            if not flagExcept:
+                norm2 = float(S[0])
+                normFro = float(norm(A[:mReal], 'fro'))
+                errBest = np.array( [ [ S[k] for k in ks ], [ sqrt( np.sum(S[k:]**2) ) for k in ks ] ] )
+        if not flagExcept:
+            print("2 Norm: ", norm2, " Frobenius norm: ", normFro, "\n")
+    idleBarrier() # Other processors wait while rank 0 loads A and computes its SVD
     flagExcept = comm.bcast(flagExcept, root=0)
+    if flagExcept:
+        continue # There was an error with the SVD computation, we skip this matrix
     m = comm.bcast(m, root=0)
     n = comm.bcast(n, root=0)
-    ls = [int(k_frac * m) for k_frac in k_fracs]  # broadcast to all ranks
-    if flagExcept:
-        continue # There was an error with the SVD computation, we skip this experiment
     comm.Barrier() # Other processors wait
-    # Leverage scores of A after block Hadamard (c_hrht first step)
-    if m % size == 0 and ((m // size) & (m // size - 1)) == 0: # FWHT needs a power of two block size
-        _lev_key_s = 'S' + str(matsS[i1])
-        A_had_lev, _ = c_rand_hadamard_cpp(A, m, n, comm, seedLocal=166297)
-        if rank == 0:
-            try:
-                if not np.all(np.isfinite(A_had_lev)):
-                    raise np.linalg.LinAlgError('non-finite values')
-                U_lev, _, _ = svd(A_had_lev, full_matrices=False)
-                if _lev_key_s not in dataLev:
-                    dataLev[_lev_key_s] = {}
-                levScores = (U_lev**2).sum(axis=1)
-                dataLev[_lev_key_s][nBlocks] = np.max(levScores) - np.min(levScores)
-                saveLev(dataLev)
-            except np.linalg.LinAlgError:
-                print('SVD for leverage scores did not converge, skipping')
-    # Now we start iterating over the different experiments
-    if 'bhlsh' in sketchings:
-        if rank == 0:
-            print(" \n\n       BHLSH \n\n ")
-            # if 'S' + str( matsS[i1] ) in data['tests']['bhlsh']:
-            if False:
-                # flag = False # We've already done this experiment, leave
-                print("\n\nWe already did this experiment, append to another round of experiments \n\n")
-            else:
-                data['tests']['bhlsh']['S' + str( matsS[i1] )] = {}
-                dataTime['tests']['bhlsh']['S' + str( matsS[i1] )] = {}
-                data['tests']['bhlsh']['S' + str( matsS[i1] )]['SVD'] = errBest.tolist()
-                data['tests']['bhlsh']['S' + str( matsS[i1] )]['norm2'] = norm2
-                data['tests']['bhlsh']['S' + str( matsS[i1] )]['normFro'] = normFro
-            dataHere = data['tests']['bhlsh']['S' + str( matsS[i1] )] 
-            dataHereTime = dataTime['tests']['bhlsh']['S' + str( matsS[i1] )] 
-            # We now check if we've already done experiments with this number of blocks, if not we create the dictionary for it, if so we just append to it
-            if nBlocks not in dataHere:
-                data['tests']['bhlsh']['S' + str( matsS[i1] )][nBlocks] = {}
-                dataTime['tests']['bhlsh']['S' + str( matsS[i1] )][nBlocks] = {}
-            dataHere = dataHere[nBlocks]
-            dataHereTime = dataHereTime[nBlocks]
-        flag = comm.bcast(flag, root=0)
-        if flag:
-            for s in s_values:
-                if rank == 0:
-                    errRand = np.zeros((nExp, 2, len(ls))) # Here we save the error from the random rank j approx
-                    timeRand = np.zeros((nExp, len(ls)))
-                    if 's' + str(s) in dataHere:
-                        print("\n\nWe already did this s, appending to more experiments\n\n")
-                        flagS = False # We've already done this experiment, append
-                        errRandPrev = np.array( dataHere['s' + str(s)] )
-                        timeRandPrev = np.array( dataHereTime['s' + str(s)]['times'] )
-                        errRand = np.zeros(( nExp + errRandPrev.shape[0], 2, len(ls) ))
-                        timeRand = np.zeros(( nExp + timeRandPrev.shape[0], len(ls) ))
-                        errRand[-errRandPrev.shape[0]:, :, :] = errRandPrev
-                        timeRand[-timeRandPrev.shape[0]:, :] = timeRandPrev
-                    else:
-                        flagS = True
-                        dataHere['s' + str(s)] = {}
-                        dataHereTime['s' + str(s)] = {}
-                flag = comm.bcast(flag, root=0)
-                if flag:
-                    for i3 in range(nExp):
-                        for i4 in range(len(ls)):
-                            seedLocal = random.randint(0, 100000)
-                            seedGlobal = random.randint(0, 100000)
-                            Asketch, t_c_hrht = c_hrht_cpp(AT, n, m, min(n, ls[i4]), comm, seedLocal=seedLocal, seedGlobal=seedGlobal, zeta=s)
-                            if rank == 0:
-                                if not np.all(np.isfinite(Asketch)):
-                                    print("\n\n\n\nThere are nans in Asketch! \n\n\n\n")
-                                Asketch = Asketch.T
-                                # Compute the RSVD low rank approximation and its error
-                                Q, _ = qr(Asketch, mode = 'reduced')
-                                if not np.all(np.isfinite(Q)):
-                                    print("\n\n\n\nThere are nans in Q! \n\n\n\n")
-                                B = Q.T @ A
-                                try:
-                                    if not np.all(np.isfinite(B)):
-                                        raise np.linalg.LinAlgError('non-finite values in sketch')
-                                    U, S, V = svd(B, full_matrices=False)
-                                    U = Q @ U
-                                    # Compute the errors
-                                    errRand[i3, 0, i4] = norm( A - U@np.diag(S)@V, 2 )
-                                    errRand[i3, 1, i4] = norm( A - U@np.diag(S)@V, 'fro' )
-                                except np.linalg.LinAlgError:
-                                    errRand[i3, 0, i4] = np.nan
-                                    errRand[i3, 1, i4] = np.nan
-                                    print('SVD did not converge, errors set to NaN')
-                                timeRand[i3, i4] = t_c_hrht
-                                print("s: ", str(s),  
-                                    ", rank ", str(min( n, ls[i4] )), "  2 NORM ",
-                                    "\n error 2: ", errRand[i3, 0, i4], 
-                                    "\n best   : ", errBest[0, i4],
-                                    "\n rel   2: ", errRand[i3, 0, i4]/norm2,
-                                    "\n relbest: ", errBest[0, i4]/norm2, "\n")
-                                print("s: ", str(s),  
-                                    ", rank ", str(min( n, ls[i4] )), " FROBENIUS NORM ",
-                                    "\n error fro: ", errRand[i3, 1, i4], 
-                                    "\n best     : ", errBest[1, i4],
-                                    "\n rel   fro: ", errRand[i3, 1, i4]/normFro,
-                                    "\n rel best : ", errBest[1, i4]/normFro, "\n")
-                                print(" Time to sketch ", t_c_hrht, " seconds\n")
-                    if rank == 0:
-                        # Save our results in the data frame
-                        if flagS:
-                            # Append from start
-                            dataHere['s' + str(s)] = errRand.tolist()
-                            dataHereTime['s' + str(s)]['m'] = m
-                            dataHereTime['s' + str(s)]['n'] = n
-                            dataHereTime['s' + str(s)]['times'] = timeRand.tolist()
-                        else:
-                            # Append to previous results
-                            dataHere['s' + str(s)] = errRand.tolist()
-                            dataHereTime['s' + str(s)]['times'] = timeRand.tolist()
-            if rank == 0:
-                # Save to data and dataTime
-                data['tests']['bhlsh']['S' + str( matsS[i1] )][nBlocks] = dataHere
-                dataTime['tests']['bhlsh']['S' + str( matsS[i1] )][nBlocks] = dataHereTime
-                # Save intermediate dataframes to avoid losing everything in case of crash
-                saveFiles(data, dataTime)
-                print("Saved intermediate results to json files\n")
-    if 'rkw' in sketchings:
-        nRoundsList = rkw_nRounds(n // size) # Same order as RKW_FACTORS, AT has n rows
-        if rank == 0:
-            print(" \n\n       1D-RKW, nRounds = " + str(nRoundsList) + " \n\n ")
-            # Keep the results of other numbers of processors for this matrix
-            data['tests']['rkw'].setdefault('S' + str( matsS[i1] ), {})
-            dataTime['tests']['rkw'].setdefault('S' + str( matsS[i1] ), {})
-            data['tests']['rkw']['S' + str( matsS[i1] )]['SVD'] = errBest.tolist()
-            data['tests']['rkw']['S' + str( matsS[i1] )]['norm2'] = norm2
-            data['tests']['rkw']['S' + str( matsS[i1] )]['normFro'] = normFro
-            dataHere = data['tests']['rkw']['S' + str( matsS[i1] )] 
-            dataHereTime = dataTime['tests']['rkw']['S' + str( matsS[i1] )] 
-            # We now check if we've already done experiments with this number of blocks, if not we create the dictionary for it, if so we just append to it
-            if nBlocks not in dataHere:
-                data['tests']['rkw']['S' + str( matsS[i1] )][nBlocks] = {}
-                dataTime['tests']['rkw']['S' + str( matsS[i1] )][nBlocks] = {}
-            dataHere = dataHere[nBlocks]
-            dataHereTime = dataHereTime[nBlocks]
-            dataHere['nRounds'] = nRoundsList
-            dataHereTime['nRounds'] = nRoundsList
-        flag = comm.bcast(flag, root=0)
-        if flag:
-            for i_f in range(len(RKW_FACTORS)):
-                nRounds = nRoundsList[i_f]
-                for s in s_values:
-                    if rank == 0:
-                        errRand = np.zeros((nExp, 2, len(ls))) # Here we save the error from the random rank j approx
-                        timeRand = np.zeros((nExp, len(ls)))
-                        if rkw_tag(RKW_FACTORS[i_f]) + '_s' + str(s) in dataHere:
-                            print("\n\nWe already did this nRounds and s, appending to more experiments\n\n")
-                            flagS = False # We've already done this experiment, append
-                            errRandPrev = np.array( dataHere[rkw_tag(RKW_FACTORS[i_f]) + '_s' + str(s)] )
-                            timeRandPrev = np.array( dataHereTime[rkw_tag(RKW_FACTORS[i_f]) + '_s' + str(s)]['times'] )
-                            errRand = np.zeros(( nExp + errRandPrev.shape[0], 2, len(ls) ))
-                            timeRand = np.zeros(( nExp + timeRandPrev.shape[0], len(ls) ))
-                            errRand[-errRandPrev.shape[0]:, :, :] = errRandPrev
-                            timeRand[-timeRandPrev.shape[0]:, :] = timeRandPrev
-                        else:
-                            flagS = True
-                            dataHere[rkw_tag(RKW_FACTORS[i_f]) + '_s' + str(s)] = {}
-                            dataHereTime[rkw_tag(RKW_FACTORS[i_f]) + '_s' + str(s)] = {}
-                    flag = comm.bcast(flag, root=0)
-                    if flag:
-                        for i3 in range(nExp):
-                            for i4 in range(len(ls)):
-                                seedLocal = random.randint(0, 100000)
-                                seedGlobal = random.randint(0, 100000)
-                                Asketch, t_rkw = rkw_1d_cpp(AT, n, m, min(n, ls[i4]), comm, nRounds, seedLocal=seedLocal, seedGlobal=seedGlobal, zeta=s)
-                                if rank == 0:
-                                    if not np.all(np.isfinite(Asketch)):
-                                        print("\n\n\n\nThere are nans in Asketch! \n\n\n\n")
-                                    Asketch = Asketch.T
-                                    # Compute the RSVD low rank approximation and its error
-                                    Q, _ = qr(Asketch, mode = 'reduced')
-                                    if not np.all(np.isfinite(Q)):
-                                        print("\n\n\n\nThere are nans in Q! \n\n\n\n")
-                                    B = Q.T @ A
-                                    try:
-                                        if not np.all(np.isfinite(B)):
-                                            raise np.linalg.LinAlgError('non-finite values in sketch')
-                                        U, S, V = svd(B, full_matrices=False)
-                                        U = Q @ U
-                                        # Compute the errors
-                                        errRand[i3, 0, i4] = norm( A - U@np.diag(S)@V, 2 )
-                                        errRand[i3, 1, i4] = norm( A - U@np.diag(S)@V, 'fro' )
-                                    except np.linalg.LinAlgError:
-                                        errRand[i3, 0, i4] = np.nan
-                                        errRand[i3, 1, i4] = np.nan
-                                        print('SVD did not converge, errors set to NaN')
-                                    timeRand[i3, i4] = t_rkw
-                                    print("nRounds: ", nRounds, " s: ", str(s),  
-                                        ", rank ", str(min( n, ls[i4] )), "  2 NORM ",
-                                        "\n error 2: ", errRand[i3, 0, i4], 
-                                        "\n best   : ", errBest[0, i4],
-                                        "\n rel   2: ", errRand[i3, 0, i4]/norm2,
-                                        "\n relbest: ", errBest[0, i4]/norm2, "\n")
-                                    print("nRounds: ", nRounds, " s: ", str(s),  
-                                        ", rank ", str(min( n, ls[i4] )), " FROBENIUS NORM ",
-                                        "\n error fro: ", errRand[i3, 1, i4], 
-                                        "\n best     : ", errBest[1, i4],
-                                        "\n rel   fro: ", errRand[i3, 1, i4]/normFro,
-                                        "\n rel best : ", errBest[1, i4]/normFro, "\n")
-                                    print(" Time to sketch ", t_rkw, " seconds\n")
-                        if rank == 0:
-                            # Save our results in the data frame
-                            if flagS:
-                                # Append from start
-                                dataHere[rkw_tag(RKW_FACTORS[i_f]) + '_s' + str(s)] = errRand.tolist()
-                                dataHereTime[rkw_tag(RKW_FACTORS[i_f]) + '_s' + str(s)]['m'] = m
-                                dataHereTime[rkw_tag(RKW_FACTORS[i_f]) + '_s' + str(s)]['n'] = n
-                                dataHereTime[rkw_tag(RKW_FACTORS[i_f]) + '_s' + str(s)]['times'] = timeRand.tolist()
-                            else:
-                                # Append to previous results
-                                dataHere[rkw_tag(RKW_FACTORS[i_f]) + '_s' + str(s)] = errRand.tolist()
-                                dataHereTime[rkw_tag(RKW_FACTORS[i_f]) + '_s' + str(s)]['times'] = timeRand.tolist()
-            if rank == 0:
-                # Save to data and dataTime
-                data['tests']['rkw']['S' + str( matsS[i1] )][nBlocks] = dataHere
-                dataTime['tests']['rkw']['S' + str( matsS[i1] )][nBlocks] = dataHereTime
-                # Save intermediate dataframes to avoid losing everything in case of crash
-                saveFiles(data, dataTime)
-                print("Saved intermediate results to json files\n")
-    if 'bd-hrht' in sketchings:
-        if rank == 0:
-            print(" \n\n       bd-hrht \n\n ")
-            if 'S' + str( matsS[i1] ) in data['tests']['bd-hrht']:
-                # flag = False # We've already done this experiment, leave
-                print("\n\nWe already did this experiment, append to another round of experiments \n\n")
-                dataHere = data['tests']['bd-hrht']['S' + str( matsS[i1] )] 
-                dataHereTime = dataTime['tests']['bd-hrht']['S' + str( matsS[i1] )] 
-                dataHere['m'] = m
-                dataHere['n'] = n
-                errRandPrev = np.array( dataHere )
-                timeRandPrev = np.array( dataHereTime['times'] )
-                errRand = np.zeros(( nExp + errRandPrev.shape[0], 2, len(ls) ))
-                timeRand = np.zeros(( nExp + timeRandPrev.shape[0], len(ls) ))
-                errRand[-errRandPrev.shape[0]:, :, :] = errRandPrev
-                timeRand[-timeRandPrev.shape[0]:, :] = timeRandPrev
-            else:
-                data['tests']['bd-hrht']['S' + str( matsS[i1] )] = {}
-                dataTime['tests']['bd-hrht']['S' + str( matsS[i1] )] = {}
-                data['tests']['bd-hrht']['S' + str( matsS[i1] )]['SVD'] = errBest.tolist()
-                data['tests']['bd-hrht']['S' + str( matsS[i1] )]['norm2'] = norm2
-                data['tests']['bd-hrht']['S' + str( matsS[i1] )]['normFro'] = normFro
-                dataHere = data['tests']['bd-hrht']['S' + str( matsS[i1] )] 
-                dataHereTime = dataTime['tests']['bd-hrht']['S' + str( matsS[i1] )] 
-                errRand = np.zeros((nExp, 2, len(ls))) # Here we save the error from the random rank j approx
-                timeRand = np.zeros((nExp, len(ls)))
-            # Check if we have done the number of blocks experiment, otherwise create it
-            if nBlocks not in dataHere:
-                data['tests']['bd-hrht']['S' + str( matsS[i1] )][nBlocks] = {}
-                dataTime['tests']['bd-hrht']['S' + str( matsS[i1] )] [nBlocks] = {}
-            dataHere = dataHere[nBlocks]
-            dataHereTime = dataHereTime[nBlocks]
-        for s in s_values:
-            if rank == 0:
-                errRand = np.zeros((nExp, 2, len(ls)))
-                timeRand = np.zeros((nExp, len(ls)))
-            for i3 in range(nExp):
-                for i4 in range(len(ls)):
-                    seedLocal = random.randint(0, 100000)
-                    seedGlobal = random.randint(0, 100000)
-                    comm.Barrier()
-                    Asketch, t_BD = bd_hrht_cpp(AT, n, m, min(n, ls[i4]), comm, seedLocal=seedLocal, seedGlobal=seedGlobal, zeta=s)
-                    comm.Barrier()
-                    if rank == 0:
-                        Asketch = Asketch.T
-                        if not np.all(np.isfinite(Asketch)):
-                            print("\n\n\n\nThere are nans in Asketch! \n\n\n\n")
-                        # Compute the RSVD low rank approximation and its error
-                        Q, _ = qr(Asketch, mode = 'reduced')
-                        if not np.all(np.isfinite(Q)):
-                            print("\n\n\n\nThere are nans in Q! \n\n\n\n")
-                        B = Q.T @ A
-                        try:
-                            if not np.all(np.isfinite(B)):
-                                raise np.linalg.LinAlgError('non-finite values in sketch')
-                            U, S, V = svd(B, full_matrices=False)
-                            U = Q @ U
-                            # Compute the errors
-                            errRand[i3, 0, i4] = norm( A - U@np.diag(S)@V, 2 )
-                            errRand[i3, 1, i4] = norm( A - U@np.diag(S)@V, 'fro' )
-                        except np.linalg.LinAlgError:
-                            errRand[i3, 0, i4] = np.nan
-                            errRand[i3, 1, i4] = np.nan
-                            print('SVD did not converge, errors set to NaN')
-                        timeRand[i3, i4] = t_BD
-                        print("bd-hrht",  
-                            ", rank ", str(min( n, ls[i4] )), "  2 NORM ",
-                            "\n error 2: ", errRand[i3, 0, i4], 
-                            "\n best   : ", errBest[0, i4],
-                            "\n rel   2: ", errRand[i3, 0, i4]/norm2,
-                            "\n relbest: ", errBest[0, i4]/norm2, "\n")
-                        print("bd-hrht",  
-                            ", rank ", str(min( n, ls[i4] )), " FROBENIUS NORM ",
-                            "\n error fro: ", errRand[i3, 1, i4], 
-                            "\n best     : ", errBest[1, i4],
-                            "\n rel   fro: ", errRand[i3, 1, i4]/normFro,
-                            "\n rel best : ", errBest[1, i4]/normFro, "\n")
-                        print(" Time to sketch ", t_BD, " seconds\n")
-            if rank == 0:
-                # Save our results in the data frame
-                s_key = 's' + str(s)
-                dataHere[s_key] = errRand.tolist()
-                dataHereTime[s_key] = {'times': timeRand.tolist()}
-                # Save to data and dataTime
-                data['tests']['bd-hrht']['S' + str( matsS[i1] )][nBlocks] = dataHere
-                dataTime['tests']['bd-hrht']['S' + str( matsS[i1] )][nBlocks] = dataHereTime
-                # Save intermediate dataframes to avoid losing everything in case of crash
-                saveFiles(data, dataTime)
-                print("Saved intermediate results to json files\n")
-    if 'sparseStack' in sketchings:
-        if rank == 0:
-            print(" \n\n       sparseStack \n\n ")
-            if 'S' + str( matsS[i1] ) in data['tests']['sparseStack']:
-                # flag = False # We've already done this experiment, leave
-                print("\n\nWe already did this experiment, append to another round of experiments \n\n")
-                dataHere = data['tests']['sparseStack']['S' + str( matsS[i1] )] 
-                dataHereTime = dataTime['tests']['sparseStack']['S' + str( matsS[i1] )] 
-                dataHere['m'] = m
-                dataHere['n'] = n
-                errRandPrev = np.array( dataHere )
-                timeRandPrev = np.array( dataHereTime['times'] )
-                errRand = np.zeros(( nExp + errRandPrev.shape[0], 2, len(ls) ))
-                timeRand = np.zeros(( nExp + timeRandPrev.shape[0], len(ls) ))
-                errRand[-errRandPrev.shape[0]:, :, :] = errRandPrev
-                timeRand[-timeRandPrev.shape[0]:, :] = timeRandPrev
-            else:
-                data['tests']['sparseStack']['S' + str( matsS[i1] )] = {}
-                dataTime['tests']['sparseStack']['S' + str( matsS[i1] )] = {}
-                data['tests']['sparseStack']['S' + str( matsS[i1] )]['SVD'] = errBest.tolist()
-                data['tests']['sparseStack']['S' + str( matsS[i1] )]['norm2'] = norm2
-                data['tests']['sparseStack']['S' + str( matsS[i1] )]['normFro'] = normFro
-                dataHere = data['tests']['sparseStack']['S' + str( matsS[i1] )] 
-                dataHereTime = dataTime['tests']['sparseStack']['S' + str( matsS[i1] )] 
-                errRand = np.zeros((nExp, 2, len(ls))) # Here we save the error from the random rank j approx
-                timeRand = np.zeros((nExp, len(ls)))
-            # Check if we have done the number of blocks experiment, otherwise create it
-            if nBlocks not in dataHere:
-                data['tests']['sparseStack']['S' + str( matsS[i1] )][nBlocks] = {}
-                dataTime['tests']['sparseStack']['S' + str( matsS[i1] )] [nBlocks] = {}
-            dataHere = dataHere[nBlocks]
-            dataHereTime = dataHereTime[nBlocks]
-        for s in s_values:
-            if rank == 0:
-                errRand = np.zeros((nExp, 2, len(ls)))
-                timeRand = np.zeros((nExp, len(ls)))
-            for i3 in range(nExp):
-                for i4 in range(len(ls)):
-                    seedLocal = random.randint(0, 100000)
-                    seedGlobal = random.randint(0, 100000)
-                    comm.Barrier()
-                    Asketch, _, t_S = sparse_stack(AT, n, m, min( n, ls[i4] ), comm, side = 'left',
-                                                    zeta=s, seed = seedLocal, testing = False, timings = True)
-                    comm.Barrier()
-                    if rank == 0:
-                        Asketch = Asketch.T
-                        if not np.all(np.isfinite(Asketch)):
-                            print("\n\n\n\nThere are nans in Asketch! \n\n\n\n")
-                        # Compute the RSVD low rank approximation and its error
-                        Q, _ = qr(Asketch, mode = 'reduced')
-                        if not np.all(np.isfinite(Q)):
-                            print("\n\n\n\nThere are nans in Q! \n\n\n\n")
-                        B = Q.T @ A
-                        try:
-                            if not np.all(np.isfinite(B)):
-                                raise np.linalg.LinAlgError('non-finite values in sketch')
-                            U, S, V = svd(B, full_matrices=False)
-                            U = Q @ U
-                            # Compute the errors
-                            errRand[i3, 0, i4] = norm( A - U@np.diag(S)@V, 2 )
-                            errRand[i3, 1, i4] = norm( A - U@np.diag(S)@V, 'fro' )
-                        except np.linalg.LinAlgError:
-                            errRand[i3, 0, i4] = np.nan
-                            errRand[i3, 1, i4] = np.nan
-                            print('SVD did not converge, errors set to NaN')
-                        timeRand[i3, i4] = t_S
-                        print("SPARSE STACK",  
-                            ", rank ", str(min( n, ls[i4] )), "  2 NORM ",
-                            "\n error 2: ", errRand[i3, 0, i4], 
-                            "\n best   : ", errBest[0, i4],
-                            "\n rel   2: ", errRand[i3, 0, i4]/norm2,
-                            "\n relbest: ", errBest[0, i4]/norm2, "\n")
-                        print("SPARSE STACK",  
-                            ", rank ", str(min( n, ls[i4] )), " FROBENIUS NORM ",
-                            "\n error fro: ", errRand[i3, 1, i4], 
-                            "\n best     : ", errBest[1, i4],
-                            "\n rel   fro: ", errRand[i3, 1, i4]/normFro,
-                            "\n rel best : ", errBest[1, i4]/normFro, "\n")
-                        print(" Time to sketch ", t_S, " seconds\n")
-            if rank == 0:
-                # Save our results in the data frame
-                s_key = 's' + str(s)
-                dataHere[s_key] = errRand.tolist()
-                dataHereTime[s_key] = {'times': timeRand.tolist()}
-                # Save to data and dataTime
-                data['tests']['sparseStack']['S' + str( matsS[i1] )][nBlocks] = dataHere
-                dataTime['tests']['sparseStack']['S' + str( matsS[i1] )][nBlocks] = dataHereTime
-                # Save intermediate dataframes to avoid losing everything in case of crash
-                saveFiles(data, dataTime)
-                print("Saved intermediate results to json files\n")
-    if 'gaussian' in sketchings:
-        if rank == 0:
-            print(" \n\n       gaussian \n\n ")
-            if 'S' + str( matsS[i1] ) in data['tests']['gaussian']:
-                # flag = False # We've already done this experiment, leave
-                print("\n\nWe already did this experiment, append to another round of experiments \n\n")
-                dataHere = data['tests']['gaussian']['S' + str( matsS[i1] )] 
-                dataHereTime = dataTime['tests']['gaussian']['S' + str( matsS[i1] )] 
-                dataHere['m'] = m
-                dataHere['n'] = n
-                errRandPrev = np.array( dataHere )
-                timeRandPrev = np.array( dataHereTime['times'] )
-                errRand = np.zeros(( nExp + errRandPrev.shape[0], 2, len(ls) ))
-                timeRand = np.zeros(( nExp + timeRandPrev.shape[0], len(ls) ))
-                errRand[-errRandPrev.shape[0]:, :, :] = errRandPrev
-                timeRand[-timeRandPrev.shape[0]:, :] = timeRandPrev
-            else:
-                data['tests']['gaussian']['S' + str( matsS[i1] )] = {}
-                dataTime['tests']['gaussian']['S' + str( matsS[i1] )] = {}
-                data['tests']['gaussian']['S' + str( matsS[i1] )]['SVD'] = errBest.tolist()
-                data['tests']['gaussian']['S' + str( matsS[i1] )]['norm2'] = norm2
-                data['tests']['gaussian']['S' + str( matsS[i1] )]['normFro'] = normFro
-                dataHere = data['tests']['gaussian']['S' + str( matsS[i1] )] 
-                dataHereTime = dataTime['tests']['gaussian']['S' + str( matsS[i1] )] 
-                errRand = np.zeros((nExp, 2, len(ls))) # Here we save the error from the random rank j approx
-                timeRand = np.zeros((nExp, len(ls)))
-            # Check if we have done the number of blocks experiment, otherwise create it
-            if nBlocks not in dataHere:
-                data['tests']['gaussian']['S' + str( matsS[i1] )][nBlocks] = {}
-                dataTime['tests']['gaussian']['S' + str( matsS[i1] )][nBlocks] = {}
-            dataHere = dataHere[nBlocks]
-            dataHereTime = dataHereTime[nBlocks]
-        for i3 in range(nExp):
-            for i4 in range(len(ls)):
-                seedLocal = random.randint(0, 100000)
-                seedGlobal = random.randint(0, 100000)
-                comm.Barrier()
-                Asketch, _, t_G = gaussian_sketch_1d(np.ascontiguousarray( A ), min( n, ls[i4] ), comm, 
-                                                    side = 'right', seed = seedLocal, timings = True)
-                comm.Barrier()
-                if rank == 0:
-                    if not np.all(np.isfinite(Asketch)):
-                        print("\n\n\n\nThere are nans in Asketch! \n\n\n\n")
-                    # Compute the RSVD low rank approximation and its error
-                    Q, _ = qr(Asketch, mode = 'reduced')
-                    if not np.all(np.isfinite(Q)):
-                        print("\n\n\n\nThere are nans in Q! \n\n\n\n")
-                    B = Q.T @ A
-                    try:
-                        if not np.all(np.isfinite(B)):
-                            raise np.linalg.LinAlgError('non-finite values in sketch')
-                        U, S, V = svd(B, full_matrices=False)
-                        U = Q @ U
-                        # Compute the errors
-                        errRand[i3, 0, i4] = norm( A - U@np.diag(S)@V, 2 )
-                        errRand[i3, 1, i4] = norm( A - U@np.diag(S)@V, 'fro' )
-                    except np.linalg.LinAlgError:
-                        errRand[i3, 0, i4] = np.nan
-                        errRand[i3, 1, i4] = np.nan
-                        print('SVD did not converge, errors set to NaN')
-                    timeRand[i3, i4] = t_G
-                    print("GAUSSIAN",  
-                        ", rank ", str(min( n, ls[i4] )), "  2 NORM ",
-                        "\n error 2: ", errRand[i3, 0, i4], 
-                        "\n best   : ", errBest[0, i4],
-                        "\n rel   2: ", errRand[i3, 0, i4]/norm2,
-                        "\n relbest: ", errBest[0, i4]/norm2, "\n")
-                    print("GAUSSIAN",  
-                        ", rank ", str(min( n, ls[i4] )), " FROBENIUS NORM ",
-                        "\n error fro: ", errRand[i3, 1, i4], 
-                        "\n best     : ", errBest[1, i4],
-                        "\n rel   fro: ", errRand[i3, 1, i4]/normFro,
-                        "\n rel best : ", errBest[1, i4]/normFro, "\n")
-                    print(" Time to sketch ", t_G, " seconds\n")
-        if rank == 0:
-            # Save our results in the data frame
-            dataHere = errRand.tolist()
-            dataHereTime['times'] = timeRand.tolist()
-            # Save to data and dataTime
-            data['tests']['gaussian']['S' + str( matsS[i1] )][nBlocks] = dataHere
-            dataTime['tests']['gaussian']['S' + str( matsS[i1] )][nBlocks] = dataHereTime
-            # Save intermediate dataframes to avoid losing everything in case of crash
-            saveFiles(data, dataTime)
-            print("Saved intermediate results to json files\n")
+    leverageScores(mat_key, A, m, n)
+    runSketches(mat_key, A, m, n, errBest, norm2, normFro, mReal = mReal if rank == 0 else None)
 
 
 

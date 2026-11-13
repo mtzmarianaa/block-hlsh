@@ -19,7 +19,7 @@ pathPlots += "Documents-MarianasMacBookPro/EPFL/Block HRHT/Figures/MNIST/"
 import numpy as np
 import matplotlib.pyplot as plt
 import json
-from src.block_hlsh.utils import wesAndersonColors
+from src.block_hlsh.utils import wesAndersonColors, runFile
 from src.block_hlsh.hlsh import rkw_tag
 
 
@@ -57,7 +57,7 @@ markersProcs = ['s', 'x', 'D', '1']
 
 for i_s in range(len(ss)):
     s = ss[i_s]
-    filePathIn = "./data/Nystrom/" + inName + s + ".json"
+    filePathIn = runFile("./data/Nystrom/" + inName + s + ".json")
     with open(filePathIn, 'r') as f:
         data = json.load(f)
     f.close()
@@ -104,7 +104,7 @@ key = 'DHD' # c_randHadamard with D~ H D blocks
 pTest = ['8']
 for i_s in range(len(ss)):
     s = ss[i_s]
-    filePathIn = "./data/Nystrom/" + inName + s + ".json"
+    filePathIn = runFile("./data/Nystrom/" + inName + s + ".json")
     with open(filePathIn, 'r') as f:
         data = json.load(f)
     f.close()

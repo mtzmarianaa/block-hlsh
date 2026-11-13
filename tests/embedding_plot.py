@@ -18,7 +18,7 @@ pathPlots = "/Users/mmartine/Library/Mobile Documents/com~apple~CloudDocs/Docume
 import numpy as np
 import matplotlib.pyplot as plt
 import json
-from src.block_hlsh.utils import colorFader, colorFader3
+from src.block_hlsh.utils import colorFader, colorFader3, runFile
 from src.block_hlsh.hlsh import rkw_tag
 from numpy.linalg import norm
 
@@ -28,7 +28,7 @@ loglog = False
 ylog = True
 
 # Read data
-filePathIn = "./data/Embedding/" + inName + ".json"
+filePathIn = runFile("./data/Embedding/" + inName + ".json")
 with open(filePathIn, 'r') as f:
     dataEmbedding = json.load(f)
 f.close()

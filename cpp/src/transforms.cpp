@@ -56,11 +56,18 @@ void rand_sign_flip(double* A, int m, int n, uint64_t seed) noexcept {
     }
 }
 
-// ── kac_step ──────────────────────────────────────────────────────────────────
-void kac_step(double* A, int m, int n, uint64_t seed) noexcept {
+// ── givens_refrot_step ────────────────────────────────────────────────────────
+void givens_refrot_step(double* A, int m, int n, uint64_t seed) noexcept {
     if (m < 2) return;
 
     std::mt19937_64 rng(seed);
+
+    // bit = +1 (rotation) or -1 (reflection) with equal probability.
+    // Python draws it from the unseeded `random` module; here it comes from
+    // the seeded stream so the step is reproducible.
+    std::uniform_int_distribution<int> coin(0, 1);
+    const double bit = 2.0 * coin(rng) - 1.0;
+
     std::uniform_int_distribution<int> pick(0, m - 1);
 
     // rng.choice(r, 2, replace=False): two DISTINCT rows.
@@ -73,14 +80,15 @@ void kac_step(double* A, int m, int n, uint64_t seed) noexcept {
     const double c = std::cos(theta);
     const double s = std::sin(theta);
 
-    // Python's kac_apply uses the opposite sign convention to applyGivens:
-    //   Bi[i] = c*Mi - s*Mj ;  Bi[j] = s*Mi + c*Mj
+    // Python's givens_refrot_apply (same sign convention as kac_apply):
+    //   Bi[i] = c*Mi - bit*s*Mj ;  Bi[j] = s*Mi + bit*c*Mj
     double* ri = A + static_cast<size_t>(i) * n;
     double* rj = A + static_cast<size_t>(j) * n;
+    const double bs = bit * s, bc = bit * c;
     for (int k = 0; k < n; k++) {
         const double a = ri[k], b = rj[k];
-        ri[k] = c * a - s * b;
-        rj[k] = s * a + c * b;
+        ri[k] = c * a - bs * b;
+        rj[k] = s * a + bc * b;
     }
 }
 
@@ -100,11 +108,11 @@ void rotation_rounds(double* A, int m, int n, uint64_t seed,
             break;
 
         case Mixing::Kac:
-            // randKac: nRounds calls of kac_apply(..., nSteps=1, ...), each
-            // reseeded at seedLocal + 1000k.  One row pair moves per step, so
-            // mixing the full m rows needs n_rounds = O(m log m).
+            // randKac: nRounds calls of givens_refrot_apply(..., nSteps=1, ...),
+            // each reseeded at seedLocal + 1000k.  One row pair moves per step,
+            // so mixing the full m rows needs n_rounds = O(m log m).
             for (int k = 0; k < n_rounds; k++)
-                kac_step(A, m, n, seed + static_cast<uint64_t>(1000) * k);
+                givens_refrot_step(A, m, n, seed + static_cast<uint64_t>(1000) * k);
             break;
 
         case Mixing::SignFlip:

@@ -21,7 +21,7 @@ pathPlots += "Documents-MarianasMacBookPro/EPFL/Block HRHT/Figures/diagPoly/"
 import numpy as np
 import matplotlib.pyplot as plt
 import json
-from src.block_hlsh.utils import wesAndersonColors
+from src.block_hlsh.utils import wesAndersonColors, runFile
 from src.block_hlsh.hlsh import rkw_tag
 
 
@@ -58,7 +58,7 @@ linestyleProcs = 4*['--']
 markersProcs = ['s', 'x', 'D', '1']
 
 for i_s in range(len(ss)):
-    filePathIn = "./data/Nystrom/" + inName + ss[i_s] + "_r64.json"
+    filePathIn = runFile("./data/Nystrom/" + inName + ss[i_s] + "_r64.json")
     # Read data
     with open(filePathIn, 'r') as f:
         data = json.load(f)

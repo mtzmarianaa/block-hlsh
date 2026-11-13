@@ -24,10 +24,10 @@ import json
 from src.block_hlsh.nystrom import run_nystrom
 from src.block_hlsh.hlsh import RKW_FACTORS, rkw_nRounds, rkw_tag
 from mpi4py import MPI
-from src.block_hlsh.utils import blockPrint
+from src.block_hlsh.utils import blockPrint, runFile
 
 
-fName = "./data/Nystrom/nystrom_polynomial_13_bd_loc.json"
+fName = runFile("./data/Nystrom/nystrom_polynomial_13_bd_loc.json")
 test = '1'
 verbose = True
 comm = MPI.COMM_WORLD

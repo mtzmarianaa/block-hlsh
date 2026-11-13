@@ -24,7 +24,7 @@ pathPlots += "Documents-MarianasMacBookPro/EPFL/Block HRHT/Figures/error_ratio/"
 import numpy as np
 import matplotlib.pyplot as plt
 import json
-from src.block_hlsh.utils import wesAndersonColors
+from src.block_hlsh.utils import wesAndersonColors, runFile
 from src.block_hlsh.hlsh import rkw_tag
 
 typeErr = 'fro'
@@ -48,25 +48,25 @@ list_data_levScores = []
 for i in range(len(matNames)):
     lastPart = matNames[i]
     # Read data error ratios
-    filePathIn = "./data/ErrorRatio/error_ratio_new_" + lastPart + ".json"
+    filePathIn = runFile("./data/ErrorRatio/error_ratio_new_" + lastPart + ".json")
     with open(filePathIn, 'r') as f:
         data_errSVD = json.load(f)
     f.close()
     list_data_errSVD.append(data_errSVD)
     # Read data timings
-    filePathIn = "./data/ErrorRatio/time_new_" + lastPart + ".json"
+    filePathIn = runFile("./data/ErrorRatio/time_new_" + lastPart + ".json")
     with open(filePathIn, 'r') as f:
         dataT = json.load(f)
     f.close()
     list_dataT.append(dataT)
     # Read data injectivity
-    filePathIn = "./data/ErrorRatio/injectivity_dilation_" + lastPart + ".json"
+    filePathIn = runFile("./data/ErrorRatio/injectivity_dilation_" + lastPart + ".json")
     with open(filePathIn, 'r') as f:
         data_injectivity = json.load(f)
     f.close()
     list_data_injectivity.append(data_injectivity)
     # Read data levScores
-    filePathIn = "./data/ErrorRatio/leverage_scores_chrht_" + lastPart + ".json"
+    filePathIn = runFile("./data/ErrorRatio/leverage_scores_chrht_" + lastPart + ".json")
     with open(filePathIn, 'r') as f:
         data_levScores = json.load(f)
     f.close()
@@ -89,7 +89,7 @@ else:
 
 for i0 in range(len(matNames)):
     data_errSVD = list_data_errSVD[i0]
-    k_fracs = data_errSVD['k_fracs']
+    l_fracs = data_errSVD['l_fracs'] # Sketch sizes l = l_fracs * n, target ranks k = l - data_errSVD['oversample']
     if 'bhlsh' in data_errSVD['tests'].keys():
         # These experiments were done with bhlsh
         keysMats = list( data_errSVD['tests']['bhlsh'].keys() )
@@ -102,6 +102,7 @@ for i0 in range(len(matNames)):
                 # Iterate through the sparsity we want in bhlsh
                 s = s_toUse[i2] 
                 errs = np.array( data_errSVD['tests']['bhlsh'][mName]['p8'][s] )
+                errs = np.where(errs < 0, np.nan, errs) # -1: not run (k or l > n / p), left out
                 errs[errs <= 1e-14] = 1e-14
                 for i3 in range(errs.shape[0]):
                     # Iterate through the number of experiments done, append them individually
@@ -122,6 +123,7 @@ for i0 in range(len(matNames)):
                 # Iterate through the sparsity we want in bd-hrht
                 s = s_toUse[i2] 
                 errs = np.array( data_errSVD['tests']['bd-hrht'][mName]['p8'][s] )
+                errs = np.where(errs < 0, np.nan, errs) # -1: not run (k or l > n / p), left out
                 errs[errs <= 1e-14] = 1e-14
                 for i3 in range(errs.shape[0]):
                     # Iterate through the number of experiments done, append them individually
@@ -142,6 +144,7 @@ for i0 in range(len(matNames)):
                 # Iterate through the sparsity we want in sparseStack
                 s = s_toUse[i2] 
                 errs = np.array( data_errSVD['tests']['sparseStack'][mName]['p8'][s] )
+                errs = np.where(errs < 0, np.nan, errs) # -1: not run (k or l > n / p), left out
                 errs[errs <= 1e-14] = 1e-14
                 for i3 in range(errs.shape[0]):
                     # Iterate through the number of experiments done, append them individually
@@ -159,6 +162,7 @@ for i0 in range(len(matNames)):
             errs_SVD = np.array(data_errSVD['tests']['gaussian'][mName]['SVD'])[iErr, :]
             errs_SVD[errs_SVD <= 1e-14] = 1e-14
             errs = np.array( data_errSVD['tests']['gaussian'][mName]['p8'] )
+            errs = np.where(errs < 0, np.nan, errs) # -1: not run (k or l > n / p), left out
             errs[errs <= 1e-14] = 1e-14
             for i3 in range(errs.shape[0]):
                 # Iterate through the number of experiments done, append them individually
@@ -187,6 +191,7 @@ for i0 in range(len(matNames)):
                     if tag not in dataMat['p8']:
                         continue
                     errs = np.array( dataMat['p8'][tag] )
+                    errs = np.where(errs < 0, np.nan, errs) # -1: not run (k or l > n / p), left out
                     errs[errs <= 1e-14] = 1e-14
                     for i3 in range(errs.shape[0]):
                         # Iterate through the number of experiments done, append them individually

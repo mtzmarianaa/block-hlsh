@@ -26,6 +26,7 @@ import json
 from mpi4py import MPI
 import random
 from src.block_hlsh.other_sketches import gaussian_sketch_1d, sparse_stack
+from src.block_hlsh.utils import runFile
 from src.block_hlsh.cpp_interface import c_hrht_cpp as c_hrht
 from src.block_hlsh.cpp_interface import bd_hrht_cpp as bd_hrht
 # from src.block_hlsh.hlsh import c_hrht
@@ -37,7 +38,7 @@ from tests.createTestMatrices import createTestMatrix, createRightHandSide
 import time
 
 
-fName = "./data/SketchSolve/sketchSolve_errs.json"
+fName = runFile("./data/SketchSolve/sketchSolve_errs.json")
 
 verbose = True
 comm = MPI.COMM_WORLD
@@ -49,12 +50,13 @@ sketchings = ['bhlsh', 'rkw', 'bd-hrht', 'sparseStack', 'gaussian']
 # 1D-rkw: nRounds = factor * r * log(r) for factor in rkw_factors, r = m / size (left sketch)
 rkw_factors = [1] # Subset of RKW_FACTORS
 # sketchings = ['gaussian']
-nExp = 20
+nExp = 6 # Experiments added to the ones already saved in fName by every run (see nTarget)
 
-# Target ranks as fractions of m: k = int(k_frac * n)
+# Sketch dimensions: multiples of 64 from n to 1.35 n, the same for every number of ranks (up to 64)
+def sketchSizes(n):
+    return list(range(n, int(1.35 * n) + 1, 64))
 # k_fracs = [1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3]
 # k_fracs = [1.01, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2]
-k_fracs = np.linspace(1, 1.35, 50).tolist()
 
 # Sparsity values for sparse sign sketching matrix (non-zeros per column)
 # s_values = [1, 2, 4]
@@ -71,19 +73,31 @@ rhs = [-1, -1, 3, -2] # -1 is for create_rhs_resOrth
 # Saved errors have shape (nExp, 2, len(ls)):
 #  [:, 0, :] residual ratio norm(A @ x_sketch - b)/norm(A @ x_exact - b) (2 = Frobenius norm, b has one column)
 #  [:, 1, :] solution error norm(x_sketch - x_exact) (norm(x_exact) is saved in data['x_norm'][mat_key])
+#  bhlsh and 1D-rkw sketch blocks of m / size rows (rank <= m / size): sketch dimensions l > m / size are not
+#  run with them and saved as -1
 
 # Sizes for V 
-sizesA = [ [2**17, 2**9] ]
+sizesA = [ [2**19, 2**10] ]
+# Sketch dimensions as fractions of n (sketchsolve_plot.py rebuilds the sketch dimensions from them)
+k_fracs = [l / sizesA[0][1] for l in sketchSizes(sizesA[0][1])]
 
 def solveLS(Asketch, bsketch):
     # QR with column pivoting (LAPACK gelsy): same solution as the SVD based solver, 1-3x faster
     return sp_lstsq(Asketch, bsketch, lapack_driver = 'gelsy', check_finite = False)[0]
 
 def saveFiles(data, fName):
-    # Save the json file
-    with open(fName, 'w') as f:
+    # Save the json file: to a temporary file first, so a job killed while saving keeps the previous file
+    with open(fName + '.tmp', 'w') as f:
         json.dump(data, f)
-    f.close()
+    os.replace(fName + '.tmp', fName)
+
+def appendOrCreate(container, key, newArr):
+    # If key already holds experiments from a previous run, append the new
+    # experiments along axis 0 (the experiment axis); otherwise store them.
+    if key in container and isinstance(container[key], list) and len(container[key]) > 0:
+        container[key] = np.concatenate([np.array(container[key]), newArr], axis=0).tolist()
+    else:
+        container[key] = newArr.tolist()
 
 
 ####### SET UP DICTIONARY
@@ -114,6 +128,53 @@ if rank == 0:
     data['tests'].setdefault('rkw', {})
     if data.setdefault('rkw_factors', rkw_factors) != rkw_factors:
         raise ValueError("Saved 1D-rkw results use factors " + str(data['rkw_factors']) + ", not " + str(rkw_factors))
+    # New experiments are appended to the saved ones, so the sketch dimensions must be the same
+    if data['sizesA'] != sizesA or len(data['k_fracs']) != len(k_fracs) or not np.allclose(data['k_fracs'], k_fracs):
+        raise ValueError(fName + " was written with sizesA " + str(data['sizesA']) + " and other sketch dimensions; change fName or the parameters")
+
+
+def matKeyOf(i1, m, n):
+    # Key of a test matrix (A and rhs) in fName: the same A is tested with different b
+    return ('V' if i1 > 0 else 'A') + str(matsA[i1]) + 'm' + str(m) + 'n' + str(n) + 'b' + str(rhs[i1])
+
+def sketchSettings():
+    # (sketch, key) of every sketch setting: experiments in data['tests'][sketch][mat_key][nBlocks][key]
+    # (key None: Gaussian, saved in data['tests']['gaussian'][mat_key][nBlocks])
+    settings = []
+    for sketch in sketchings:
+        if sketch == 'gaussian':
+            settings.append((sketch, None))
+        elif sketch == 'rkw':
+            settings += [(sketch, rkw_tag(f) + '_s' + str(s)) for f in rkw_factors for s in s_values]
+        else:
+            settings += [(sketch, 's' + str(s)) for s in s_values]
+    return settings
+
+def savedCount(sketch, mat_key, key):
+    # Experiments saved for one sketch setting with this number of ranks (rank 0)
+    here = data['tests'].get(sketch, {}).get(mat_key, {}).get(nBlocks)
+    if key is not None:
+        here = here.get(key) if isinstance(here, dict) else None
+    return len(here) if isinstance(here, list) else 0
+
+# Every run adds nExp experiments to the saved ones: every sketch setting is run until it has nTarget = (fewest
+# experiments saved for any setting of this run with this number of ranks) + nExp. A run that was stopped is
+# completed first: the settings it already finished have nTarget experiments and are skipped
+nTarget = None
+if rank == 0:
+    nTarget = nExp + min(savedCount(sketch, matKeyOf(i1, m, n), key)
+                         for i1 in range(len(matsA)) for m, n in sizesA for sketch, key in sketchSettings())
+    print("Saved experiments are kept; every sketch setting is run until it has", nTarget, "experiments with", nBlocks)
+nTarget = comm.bcast(nTarget, root = 0)
+
+def nToRun(sketch, mat_key, key):
+    # Experiments to run for one sketch setting in this run, broadcast from rank 0
+    nRun = 0
+    if rank == 0:
+        nRun = max(0, nTarget - savedCount(sketch, mat_key, key))
+        if nRun == 0:
+            print("Already", nTarget, "experiments of", sketch, key, "with", nBlocks)
+    return comm.bcast(nRun, root = 0)
 
 
 ####################################################
@@ -126,6 +187,12 @@ flagExcept = False
 for i1 in range(len(matsA)):
     for i2 in range(len(sizesA)):
         m, n = sizesA[i2]
+        mat_key = matKeyOf(i1, m, n)
+        left = sum(max(0, nTarget - savedCount(sk, mat_key, key)) for sk, key in sketchSettings()) if rank == 0 else 0
+        if comm.bcast(left, root = 0) == 0:
+            if rank == 0:
+                print("\nAll experiments of " + mat_key + " with " + nBlocks + " already saved, skipping\n")
+            continue
         A = np.zeros((1,1), dtype = np.float64)
         AT = np.zeros((1,1), dtype = np.float64)
         b = np.zeros((m,1), dtype = np.float64)
@@ -157,7 +224,7 @@ for i1 in range(len(matsA)):
             continue
         m = comm.bcast(m, root=0)
         n = comm.bcast(n, root=0)
-        ls = [size*round((k_frac * n)/size) for k_frac in k_fracs]
+        ls = sketchSizes(n)
         comm.Barrier()
         if 'bhlsh' in sketchings:
             if rank == 0:
@@ -170,12 +237,18 @@ for i1 in range(len(matsA)):
             flag = comm.bcast(flag, root=0)
             if flag:
                 for s in s_values:
+                    nRun = nToRun('bhlsh', mat_key, 's' + str(s))
                     if rank == 0:
-                        errs_SketchSolve = np.zeros((nExp, 2, len(ls)))
+                        errs_SketchSolve = np.zeros((nRun, 2, len(ls)))
                         if 's' + str(s) not in dataHere:
                             dataHere['s' + str(s)] = {}
-                    for i3 in range(nExp):
+                    for i3 in range(nRun):
                         for i4 in range(len(ls)):
+                            if ls[i4] > m // size:
+                                # The block sketch has rank <= m / size: no result for this l
+                                if rank == 0:
+                                    errs_SketchSolve[i3, :, i4] = -1
+                                continue
                             seedLocal = random.randint(0, 100000)
                             seedGlobal = random.randint(0, 100000)
                             Asketch, t_c_hrht = c_hrht(A, m, n, ls[i4], comm, seedLocal=seedLocal, seedGlobal=seedGlobal, zeta=s)
@@ -199,7 +272,7 @@ for i1 in range(len(matsA)):
                                         "\n  Residual ratio: ", errs_SketchSolve[i3, 0, i4], "\n  Solution error: ", errs_SketchSolve[i3, 1, i4], "\n")
                                 print("\n Time to sketch ", t_c_hrht, " seconds\n")
                     if rank == 0:
-                        dataHere['s' + str(s)] = errs_SketchSolve.tolist()
+                        appendOrCreate(dataHere, 's' + str(s), errs_SketchSolve)
             if rank == 0:
                 data['tests']['bhlsh'][mat_key][nBlocks] = dataHere
                 saveFiles(data, fName)
@@ -215,10 +288,16 @@ for i1 in range(len(matsA)):
                 for i_f in range(len(rkw_factors)):
                     nRounds = nRoundsList[i_f]
                     for s in s_values:
+                        nRun = nToRun('rkw', mat_key, rkw_tag(rkw_factors[i_f]) + '_s' + str(s))
                         if rank == 0:
-                            errs_SketchSolve = np.zeros((nExp, 2, len(ls)))
-                        for i3 in range(nExp):
+                            errs_SketchSolve = np.zeros((nRun, 2, len(ls)))
+                        for i3 in range(nRun):
                             for i4 in range(len(ls)):
+                                if ls[i4] > m // size:
+                                    # The block sketch has rank <= m / size: no result for this l
+                                    if rank == 0:
+                                        errs_SketchSolve[i3, :, i4] = -1
+                                    continue
                                 seedLocal = random.randint(0, 100000)
                                 seedGlobal = random.randint(0, 100000)
                                 # Same seeds and nRounds for A and b, so both are sketched with the same Omega
@@ -241,7 +320,7 @@ for i1 in range(len(matsA)):
                                             "\n  Residual ratio: ", errs_SketchSolve[i3, 0, i4], "\n  Solution error: ", errs_SketchSolve[i3, 1, i4], "\n")
                                     print("\n Time to sketch ", t_rkw, " seconds\n")
                         if rank == 0:
-                            dataHere[rkw_tag(rkw_factors[i_f]) + '_s' + str(s)] = errs_SketchSolve.tolist()
+                            appendOrCreate(dataHere, rkw_tag(rkw_factors[i_f]) + '_s' + str(s), errs_SketchSolve)
             if rank == 0:
                 saveFiles(data, fName)
                 print("Saved intermediate results\n")
@@ -256,11 +335,12 @@ for i1 in range(len(matsA)):
             flag = comm.bcast(flag, root=0)
             if flag:
                 for s in s_values:
+                    nRun = nToRun('bd-hrht', mat_key, 's' + str(s))
                     if rank == 0:
-                        errs_SketchSolve = np.zeros((nExp, 2, len(ls)))
+                        errs_SketchSolve = np.zeros((nRun, 2, len(ls)))
                         if 's' + str(s) not in dataHere:
                             dataHere['s' + str(s)] = {}
-                    for i3 in range(nExp):
+                    for i3 in range(nRun):
                         for i4 in range(len(ls)):
                             seedLocal = random.randint(0, 100000)
                             seedGlobal = random.randint(0, 100000)
@@ -283,7 +363,7 @@ for i1 in range(len(matsA)):
                                         "\n  Residual ratio: ", errs_SketchSolve[i3, 0, i4], "\n  Solution error: ", errs_SketchSolve[i3, 1, i4], "\n")
                                 print("\n Time to sketch ", t_BD, " seconds\n")
                     if rank == 0:
-                        dataHere['s' + str(s)] = errs_SketchSolve.tolist()
+                        appendOrCreate(dataHere, 's' + str(s), errs_SketchSolve)
             if rank == 0:
                 data['tests']['bd-hrht'][mat_key][nBlocks] = dataHere
                 saveFiles(data, fName)
@@ -299,11 +379,12 @@ for i1 in range(len(matsA)):
             flag = comm.bcast(flag, root=0)
             if flag:
                 for s in s_values:
+                    nRun = nToRun('sparseStack', mat_key, 's' + str(s))
                     if rank == 0:
-                        errs_SketchSolve = np.zeros((nExp, 2, len(ls)))
+                        errs_SketchSolve = np.zeros((nRun, 2, len(ls)))
                         if 's' + str(s) not in dataHere:
                             dataHere['s' + str(s)] = {}
-                    for i3 in range(nExp):
+                    for i3 in range(nRun):
                         for i4 in range(len(ls)):
                             seedLocal = random.randint(0, 100000)
                             seedGlobal = random.randint(0, 100000)
@@ -328,7 +409,7 @@ for i1 in range(len(matsA)):
                                         "\n  Residual ratio: ", errs_SketchSolve[i3, 0, i4], "\n  Solution error: ", errs_SketchSolve[i3, 1, i4], "\n")
                                 print("\n Time to sketch ", t_S, " seconds\n")
                     if rank == 0:
-                        dataHere['s' + str(s)] = errs_SketchSolve.tolist()
+                        appendOrCreate(dataHere, 's' + str(s), errs_SketchSolve)
             if rank == 0:
                 data['tests']['sparseStack'][mat_key][nBlocks] = dataHere
                 saveFiles(data, fName)
@@ -343,9 +424,10 @@ for i1 in range(len(matsA)):
                 dataHere = data['tests']['gaussian'][mat_key][nBlocks]
             flag = comm.bcast(flag, root=0)
             if flag:
+                nRun = nToRun('gaussian', mat_key, None)
                 if rank == 0:
-                    errs_SketchSolve = np.zeros((nExp, 2, len(ls)))
-                for i3 in range(nExp):
+                    errs_SketchSolve = np.zeros((nRun, 2, len(ls)))
+                for i3 in range(nRun):
                     for i4 in range(len(ls)):
                         seedLocal = random.randint(0, 100000)
                         seedGlobal = random.randint(0, 100000)
@@ -371,9 +453,8 @@ for i1 in range(len(matsA)):
                                         "\n  Residual ratio: ", errs_SketchSolve[i3, 0, i4], "\n  Solution error: ", errs_SketchSolve[i3, 1, i4], "\n")
                             print("\n Time to sketch ", t_G, " seconds\n")
                     if rank == 0:
-                        dataHere = errs_SketchSolve.tolist()
+                        appendOrCreate(data['tests']['gaussian'][mat_key], nBlocks, errs_SketchSolve)
             if rank == 0:
-                data['tests']['gaussian'][mat_key][nBlocks] = dataHere
                 saveFiles(data, fName)
                 print("Saved intermediate results\n")
 

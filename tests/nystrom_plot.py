@@ -1,6 +1,7 @@
 # We plot the results of nystrom_test.py: relative errors ||A - A_nyst|| / ||A|| in 2 and Frobenius norm
-# and run times of the Nystrom approximation, for different sketching matrices, sketch dimensions l
-# (rank k = l - const) and numbers of processors p. Only one sparsity s is tested.
+# and run times of the Nystrom approximation, for different test matrices, sketching matrices,
+# ranks k (sketch dimension l = k + oversampling, rounded up to a multiple of p) and numbers of
+# processors p. Only one sparsity s is plotted.
 
 #### PLOTTING SCRIPT
 
@@ -24,7 +25,8 @@ pathPlots += "Documents-MarianasMacBookPro/EPFL/Block HRHT/Figures/Nystrom/"
 import numpy as np
 import matplotlib.pyplot as plt
 import json
-from src.block_hlsh.utils import darjeeling
+import warnings
+from src.block_hlsh.utils import darjeeling, runFile
 from src.block_hlsh.hlsh import rkw_tag, RKW_FACTORS
 
 # TeX fonts in every figure (as in injection_dilation_plot.py)
@@ -36,10 +38,12 @@ os.makedirs(pathPlots, exist_ok = True)
 
 ####### PARAMETERS
 
-filePathIn = "./data/Nystrom/nystrom_A14_11.json" # As saved by nystrom_test.py
+filePathIn = runFile("./data/Nystrom/nystrom_errs.json") # As saved by nystrom_test.py
+matKeys = None     # Test matrices to plot (one row each), as saved by nystrom_test.py. None: every saved one
+matTitles = None   # Row titles, same order as matKeys. None: the saved descriptions
+sPlot = None       # Sparsity to plot. None: the largest saved one
 pctBand = [10, 90] # Percentiles of the experiments shown as bands
-ylims = None       # [[low, high] 2 norm error, [low, high] Frobenius error], None: from the data
-iLTime = -1        # Index into ls of the sketch dimension used in the run time vs p figure
+iKTime = -1        # Index into data['ranks'] of the rank used in the run time vs p figure
 
 
 ####### READ DATA
@@ -47,28 +51,44 @@ iLTime = -1        # Index into ls of the sketch dimension used in the run time 
 with open(filePathIn, 'r') as f:
     data = json.load(f)
 
-params = data['params']
-ls = np.array(params['ls'])
-kOffset = params['ranks'][0] - params['ls'][0] # rank k = l + kOffset
-s = params['ss'][0] # Only one sparsity
-ps = sorted([key for key in data if key[0] == 'p' and key[1:].isdigit()], key = lambda pp: int(pp[1:]))
-bestErrors = np.array(data['best_errors']) # (2, len(ls)): [0] 2 norm, [1] Frobenius norm
+ranks = np.array(data['ranks'])
+n = data['n']
+if matKeys is None:
+    matKeys = data['matKeys']
+if matTitles is None:
+    matTitles = [data['description'][mat] for mat in matKeys]
+if sPlot is None:
+    sPlot = data['s_values'][-1]
+ps = sorted(data['ls'].keys(), key = lambda pp: int(pp[1:]))
+# Ranks that were not run are NaN: medians / percentiles over them warn
+warnings.filterwarnings('ignore', message = 'All-NaN slice encountered')
 
-def errsOf(pp, key, iNorm):
-    # Relative errors (nExp, len(ls)) in 2 norm (iNorm = 0) or Frobenius norm (iNorm = 1), None if not run.
-    # Zeros (rank k larger than the approximation) are left out
+def entryOf(sketch, tag, mat, pp):
+    # Saved {'errors', 'times'} of this sketch / tag / matrix / p, None if not run
     try:
-        errs = np.array(data[pp][key]['errors'])[:, iNorm, 0, :]
+        here = data['tests'][sketch][mat][pp]
+        here = here if tag is None else here[tag]
+        return here if 'errors' in here else None
     except KeyError:
         return None
+
+def errsOf(sketch, tag, mat, pp, iNorm):
+    # Relative errors (nExp, len(ranks)) in 2 norm (iNorm = 0) or Frobenius norm (iNorm = 1), None if not run.
+    # Only values > 0 are plotted: zeros (rank k larger than the approximation) and -1 (rank k > n / p, not run
+    # with bhlsh and 1D-rkw, see nystrom_test.py) become NaN, so those lines end earlier
+    here = entryOf(sketch, tag, mat, pp)
+    if here is None:
+        return None
+    errs = np.array(here['errors'])[:, iNorm, :]
     return np.where(errs > 0, errs, np.nan)
 
-def timesOf(pp, key):
-    # Run times (nExp, len(ls)) in seconds, None if not run
-    try:
-        return np.array(data[pp][key]['times'])[:, 0, :]
-    except KeyError:
+def timesOf(sketch, tag, mat, pp):
+    # Run times (nExp, len(ranks)) in seconds, None if not run. -1 (rank not run) becomes NaN
+    here = entryOf(sketch, tag, mat, pp)
+    if here is None:
         return None
+    times = np.array(here['times'])
+    return np.where(times > 0, times, np.nan)
 
 
 ####### STYLES: one line per sketching matrix, colors, markers and labels as in sketchsolve_plot.py
@@ -76,13 +96,14 @@ def timesOf(pp, key):
 
 c_D = darjeeling()
 shade = 3
-# (key, color, marker, line style, label), Gaussian last
-lines = [ ('bhlsh', c_D[0][shade], '^', '-', '1D HRHT s' + str(s)),
-          ('bd-hrht', c_D[6][shade], 's', '-', 'bd HRHT s' + str(s)),
-          ('ss', c_D[2][shade], '+', '-', 'SparseStack ' + str(s)) ]
-lines += [ (rkw_tag(f), c_D[1][RKW_FACTORS.index(f)], 'd', '-', '1D HRGR $ N = ' + str(f) + '$ s' + str(s))
-           for f in params['rkw_factors'] ]
-lines += [ ('gaussian', 'black', 'o', '-', 'Gaussian') ]
+sR = 's' + str(sPlot)
+# (sketch, tag, color, marker, line style, label), Gaussian last
+lines = [ ('bhlsh', sR, c_D[0][shade], '^', '-', '1D HRHT ' + sR),
+          ('bd-hrht', sR, c_D[6][shade], 's', '-', 'bd HRHT ' + sR),
+          ('sparseStack', sR, c_D[2][shade], '+', '-', 'SparseStack ' + sR[1:]) ]
+lines += [ ('rkw', rkw_tag(f) + '_' + sR, c_D[1][RKW_FACTORS.index(f)], 'd', '-', '1D HRGR $ N = ' + str(f) + '$ ' + sR)
+           for f in data['rkw_factors'] ]
+lines += [ ('gaussian', None, 'black', 'o', '-', 'Gaussian') ]
 
 def plotBand(ax, x, vals, col, mk, ls_, lab):
     # Median and pctBand band of the experiments (rows of vals)
@@ -93,67 +114,77 @@ def plotBand(ax, x, vals, col, mk, ls_, lab):
 def figureLegend(fig, axs):
     # One legend entry per line, from every axes (a sketch may be missing in some)
     handles = {}
-    for ax in axs:
+    for ax in axs.flat:
         for h, lab in zip(*ax.get_legend_handles_labels()):
             handles.setdefault(lab, h)
     fig.legend(handles.values(), handles.keys(), loc = 'outside right center', fontsize = 9)
 
-sizeTitle = '$A_{14}$, $n = 2^{' + str(int(np.log2(params['n']))) + '}$, $k = l ' + ('+' if kOffset >= 0 else '-') + ' ' + str(abs(kOffset)) + '$'
+def rowTitles(axs):
+    for ax, rowT in zip(axs[:, -1], matTitles):
+        ax.yaxis.set_label_position('right')
+        ax.set_ylabel(rowT, fontsize = 12)
+
+sizeTitle = '$n = 2^{' + str(int(np.log2(n))) + '}$, $l = k + ' + str(data['oversampling']) + '$ (multiple of $p$)'
 
 
 ##########################################################################
-# Errors and run time vs sketch dimension l: 2 norm error, Frobenius error, run time side by side,
-# one line per sketching matrix (median and pctBand band of the experiments), one figure per p
+# Errors and run time vs rank k: one row per test matrix, columns 2 norm error, Frobenius error and
+# run time, one line per sketching matrix (median and pctBand band of the experiments), one figure per p
 
 normLabels = ['relative error $\\|A - \\hat{A}\\|_2 / \\|A\\|_2$', 'relative error $\\|A - \\hat{A}\\|_F / \\|A\\|_F$']
 for pp in ps:
-    fig, axs = plt.subplots(1, 3, squeeze = False, layout = 'constrained', figsize = (15, 4.5))
-    axs = axs[0]
-    for iNorm in range(2):
-        ax = axs[iNorm]
-        for (key, col, mk, ls_, lab) in lines:
-            errs = errsOf(pp, key, iNorm)
-            if errs is not None:
-                plotBand(ax, ls, errs, col, mk, ls_, lab)
-        ax.plot(ls, bestErrors[iNorm], color = 'k', linestyle = '--', linewidth = 0.75, label = 'Best rank $k$')
+    if all(entryOf(sk, tg, mat, pp) is None for (sk, tg, _, _, _, _) in lines for mat in matKeys):
+        continue # Not run with this number of processors
+    fig, axs = plt.subplots(len(matKeys), 3, squeeze = False, layout = 'constrained', figsize = (15, 3.8*len(matKeys)))
+    for iM, mat in enumerate(matKeys):
+        for iNorm in range(2):
+            ax = axs[iM, iNorm]
+            for (sk, tg, col, mk, ls_, lab) in lines:
+                errs = errsOf(sk, tg, mat, pp, iNorm)
+                if errs is not None:
+                    plotBand(ax, ranks, errs, col, mk, ls_, lab)
+            ax.plot(ranks, data['best_errors'][mat][iNorm], color = 'k', linestyle = '--', linewidth = 0.75, label = 'Best rank $k$')
+            ax.set_ylabel(normLabels[iNorm])
+        for (sk, tg, col, mk, ls_, lab) in lines:
+            times = timesOf(sk, tg, mat, pp)
+            if times is not None:
+                plotBand(axs[iM, 2], ranks, times, col, mk, ls_, lab)
+        axs[iM, 2].set_ylabel('run time (s)')
+    for ax in axs.flat:
+        ax.set_xscale('log')
         ax.set_yscale('log')
-        if ylims is not None:
-            ax.set_ylim(ylims[iNorm])
-        ax.set_ylabel(normLabels[iNorm])
-    for (key, col, mk, ls_, lab) in lines:
-        times = timesOf(pp, key)
-        if times is not None:
-            plotBand(axs[2], ls, times, col, mk, ls_, lab)
-    axs[2].set_yscale('log')
-    axs[2].set_ylabel('run time (s)')
-    for ax in axs:
-        ax.set_xlabel('sketch dimension $l$')
         ax.grid(True, **gridKw)
+    for ax in axs[-1, :]:
+        ax.set_xlabel('rank $k$')
+    rowTitles(axs)
     figureLegend(fig, axs)
     fig.suptitle('Nystr\\"om, ' + sizeTitle + ', $p = ' + pp[1:] + '$', fontsize = 16)
-    fig.savefig(pathPlots + 'nystrom_errors_times_vs_l_' + pp + '.png', dpi = 400, bbox_inches = 'tight')
+    fig.savefig(pathPlots + 'nystrom_errors_times_vs_k_' + pp + '.png', dpi = 400, bbox_inches = 'tight')
 
 
 ##########################################################################
-# Run time vs number of processors p for the sketch dimension ls[iLTime]: one line per sketching
-# matrix (median and pctBand band of the experiments)
+# Run time vs number of processors p for the rank ranks[iKTime]: one plot per test matrix (side by
+# side), one line per sketching matrix (median and pctBand band of the experiments)
 
 if len(ps) > 1:
     pVals = [int(pp[1:]) for pp in ps]
-    figT, axT = plt.subplots(layout = 'constrained', figsize = (7, 4.5))
-    for (key, col, mk, ls_, lab) in lines:
-        timesP = [timesOf(pp, key) for pp in ps]
-        if any(t is None for t in timesP):
-            continue # Not run for every p
-        plotBand(axT, pVals, np.array([t[:, iLTime] for t in timesP]).T, col, mk, ls_, lab)
-    axT.set_xscale('log', base = 2)
-    axT.set_xticks(pVals, [str(pv) for pv in pVals])
-    axT.set_yscale('log')
-    axT.set_xlabel('number of processors $p$')
-    axT.set_ylabel('run time (s)')
-    axT.grid(True, **gridKw)
-    figureLegend(figT, [axT])
-    figT.suptitle('Nystr\\"om run time, ' + sizeTitle + ', $l = ' + str(ls[iLTime]) + '$', fontsize = 16)
-    figT.savefig(pathPlots + 'nystrom_times_vs_p_l' + str(ls[iLTime]) + '.png', dpi = 400, bbox_inches = 'tight')
+    figT, axsT = plt.subplots(1, len(matKeys), squeeze = False, layout = 'constrained', figsize = (5*len(matKeys), 4.5))
+    for iM, mat in enumerate(matKeys):
+        ax = axsT[0, iM]
+        for (sk, tg, col, mk, ls_, lab) in lines:
+            timesP = [timesOf(sk, tg, mat, pp) for pp in ps]
+            if any(t is None for t in timesP):
+                continue # Not run for every p
+            plotBand(ax, pVals, np.array([t[:, iKTime] for t in timesP]).T, col, mk, ls_, lab)
+        ax.set_xscale('log', base = 2)
+        ax.set_xticks(pVals, [str(pv) for pv in pVals])
+        ax.set_yscale('log')
+        ax.set_xlabel('number of processors $p$')
+        ax.set_title(matTitles[iM])
+        ax.grid(True, **gridKw)
+    axsT[0, 0].set_ylabel('run time (s)')
+    figureLegend(figT, axsT)
+    figT.suptitle('Nystr\\"om run time, ' + sizeTitle + ', $k = ' + str(ranks[iKTime]) + '$', fontsize = 16)
+    figT.savefig(pathPlots + 'nystrom_times_vs_p_k' + str(ranks[iKTime]) + '.png', dpi = 400, bbox_inches = 'tight')
 
 plt.show()

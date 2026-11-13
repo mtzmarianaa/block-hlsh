@@ -1,13 +1,15 @@
 """
-Python ctypes bindings for block_hlsh_shared.dylib.
+Python ctypes bindings for block_hlsh_shared (.dylib on macOS, .so on Linux).
 Wraps c_rand_hadamard_c, c_hrht_c, c_rand_kac_c, rkw_1d_c, bd_hrht_c.
 """
 import ctypes
 import numpy as np
 import os
+import sys
 
 _here = os.path.dirname(os.path.abspath(__file__))
-_lib_path = os.path.join(_here, '..', '..', 'cpp', 'build', 'libblock_hlsh_shared.dylib')
+_lib_ext = '.dylib' if sys.platform == 'darwin' else '.so'
+_lib_path = os.path.join(_here, '..', '..', 'cpp', 'build', 'libblock_hlsh_shared' + _lib_ext)
 _lib = ctypes.CDLL(_lib_path)
 
 _dp = ctypes.POINTER(ctypes.c_double)

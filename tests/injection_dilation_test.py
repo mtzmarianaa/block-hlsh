@@ -30,7 +30,7 @@ from tests.createTestMatrices import *
 import json
 from mpi4py import MPI
 import random
-from src.block_hlsh.utils import blockPrint
+from src.block_hlsh.utils import blockPrint, runFile
 from src.block_hlsh.other_sketches import gaussian_sketch_1d, sparse_stack
 from src.block_hlsh.cpp_interface import c_hrht_cpp as c_hrht
 from src.block_hlsh.cpp_interface import bd_hrht_cpp as bd_hrht
@@ -44,9 +44,9 @@ import copy
 
 
 # c_hrht blocks are now D~ H D (no rotations / mixing). 
-fNameDil = "./data/ErrorRatio/injectivity_dilation_orth_dhd.json"
-fNameTime = "./data/ErrorRatio/time_new_orth_dhd.json"
-fNameLev = "./data/ErrorRatio/leverage_scores_orth_dhd.json"
+fNameDil = runFile("./data/ErrorRatio/injectivity_dilation_orth_dhd.json")
+fNameTime = runFile("./data/ErrorRatio/time_new_orth_dhd.json")
+fNameLev = runFile("./data/ErrorRatio/leverage_scores_orth_dhd.json")
 
 verbose = True
 comm = MPI.COMM_WORLD
@@ -56,10 +56,10 @@ nBlocks = 'p' + str(size)
 
 sketchings = ['bhlsh', 'rkw', 'bd-hrht', 'sparseStack', 'gaussian']
 # 1D-rkw: nRounds = factor * r * log(r) for factor in RKW_FACTORS, r = m / size (left sketch)
-nExp = 20
+nExp = 3 # Experiments added to the ones already saved in the json files by every run (see nTarget)
 
 # Target ranks as fractions of m: k = int(k_frac * n)
-k_fracs = [1.05, 1.1, 1.5, 2, 4]
+k_fracs = [1.1, 1.5, 2, 4]
 
 # Sparsity values for sparse sign sketching matrix (non-zeros per column)
 # s_values = [1, 2, 4]
@@ -76,10 +76,10 @@ sizesV = [ [2**16, 2**9], [2**17, 2**9],
           [2**18, 2**9] ] # Cluster runs only
 
 def saveFiles(data, fName):
-    # Save the json file
-    with open(fName, 'w') as f:
+    # Save the json file: to a temporary file first, so a job killed while saving keeps the previous file
+    with open(fName + '.tmp', 'w') as f:
         json.dump(data, f)
-    f.close()
+    os.replace(fName + '.tmp', fName)
 
 
 def appendOrCreate(container, key, newArr):
@@ -124,6 +124,60 @@ if rank == 0:
         dX['tests'].setdefault('rkw', {})
         if dX.setdefault('rkw_factors', RKW_FACTORS) != RKW_FACTORS:
             raise ValueError("Saved 1D-rkw results use factors " + str(dX['rkw_factors']) + ", not " + str(RKW_FACTORS))
+        # New experiments are appended to the saved ones (appendOrCreate), so the sketch dimensions must be the same
+        if dX.get('k_fracs', k_fracs) != k_fracs:
+            raise ValueError("Saved results use k_fracs " + str(dX['k_fracs']) + ", not " + str(k_fracs) + ". Change the file names or k_fracs")
+
+
+def sketchSettings():
+    # (sketch, key) of every sketch setting: experiments in dataX['tests'][sketch][mat_key][nBlocks][key]
+    # (key None: Gaussian, saved in dataX['tests']['gaussian'][mat_key][nBlocks])
+    settings = []
+    for sketch in sketchings:
+        if sketch == 'gaussian':
+            settings.append((sketch, None))
+        elif sketch == 'rkw':
+            settings += [(sketch, rkw_tag(f) + '_s' + str(s)) for f in RKW_FACTORS for s in s_values]
+        else:
+            settings += [(sketch, 's' + str(s)) for s in s_values]
+    return settings
+
+def matSettings(m):
+    # Settings of a matrix with m rows: the leverage scores after the block Hadamard ('c-hadamard', only if size
+    # divides m) and every sketch setting
+    return ([('c-hadamard', None)] if m % size == 0 else []) + sketchSettings()
+
+def savedCount(sketch, mat_key, key):
+    # Experiments saved for one setting with this number of ranks (rank 0): the fewest over the three files
+    if sketch == 'c-hadamard':
+        here = dataLev['c-hadamard'].get(mat_key, {}).get(nBlocks)
+        return len(here) if isinstance(here, list) else 0
+    counts = []
+    for dX in (dataDil, dataLev, dataTime):
+        here = dX['tests'].get(sketch, {}).get(mat_key, {}).get(nBlocks)
+        if key is not None:
+            here = here.get(key) if isinstance(here, dict) else None
+        counts.append(len(here) if isinstance(here, list) else 0)
+    return min(counts)
+
+# Every run adds nExp experiments to the saved ones: every setting is run until it has nTarget = (fewest
+# experiments saved for any setting of this run with this number of ranks) + nExp. A run that was stopped is
+# completed first: the settings it already finished have nTarget experiments and are skipped
+nTarget = None
+if rank == 0:
+    nTarget = nExp + min(savedCount(sketch, 'V' + str(mV) + 'm' + str(m) + 'n' + str(n), key)
+                         for mV in matsV for m, n in sizesV for sketch, key in matSettings(m))
+    print("Saved experiments are kept; every setting is run until it has", nTarget, "experiments with", nBlocks)
+nTarget = comm.bcast(nTarget, root = 0)
+
+def nToRun(sketch, mat_key, key):
+    # Experiments to run for one setting in this run, broadcast from rank 0
+    nRun = 0
+    if rank == 0:
+        nRun = max(0, nTarget - savedCount(sketch, mat_key, key))
+        if nRun == 0:
+            print("Already", nTarget, "experiments of", sketch, key, "with", nBlocks)
+    return comm.bcast(nRun, root = 0)
 
 
 ####################################################
@@ -140,6 +194,11 @@ for i1 in range(len(matsV)):
         A = np.zeros((1,1), dtype = np.float64)
         AT = np.zeros((1,1), dtype = np.float64)
         mat_key = 'V' + str(matsV[i1]) + 'm' + str(m) + 'n' + str(n)
+        left = sum(max(0, nTarget - savedCount(sk, mat_key, key)) for sk, key in matSettings(m)) if rank == 0 else 0
+        if comm.bcast(left, root = 0) == 0:
+            if rank == 0:
+                print("\nAll experiments of " + mat_key + " with " + nBlocks + " already saved, skipping\n")
+            continue
         if rank == 0:
             print("\n\n\nTesting V matrix V" + str(matsV[i1]) + " of size " + str(sizesV[i2]) + "\n")
             try:
@@ -163,15 +222,16 @@ for i1 in range(len(matsV)):
             continue
         m = comm.bcast(m, root=0)
         n = comm.bcast(n, root=0)
-        ls = [8*round((k_frac * n)/8) for k_frac in k_fracs]
+        ls = [64*round((k_frac * n)/64) for k_frac in k_fracs]
         comm.Barrier()
         # Leverage scores of A after block Hadamard (c_hrht first step)
         if m % size == 0:
+            nRun = nToRun('c-hadamard', mat_key, None)
             if rank == 0:
-                levScores_gap_randHad = np.zeros(nExp)
+                levScores_gap_randHad = np.zeros(nRun)
                 if mat_key not in dataLev['c-hadamard']:
                     dataLev['c-hadamard'][mat_key] = {}
-            for i_exp in range(nExp):
+            for i_exp in range(nRun):
                 seedLocal = random.randint(0, 100000) if rank == 0 else None
                 seedLocal = comm.bcast(seedLocal, root=0) # Same seed on every rank, new one per experiment
                 A_had_lev, _ = c_rand_hadamard(A, m, n, comm, seedLocal=seedLocal)
@@ -210,11 +270,12 @@ for i1 in range(len(matsV)):
             flag = comm.bcast(flag, root=0)
             if flag:
                 for s in s_values:
+                    nRun = nToRun('bhlsh', mat_key, 's' + str(s))
                     if rank == 0:
-                        dilRand = np.zeros((nExp, 2, len(ls)))
-                        levRand = np.zeros((nExp, len(ls)))
-                        timeRand = np.zeros((nExp, len(ls)))
-                    for i3 in range(nExp):
+                        dilRand = np.zeros((nRun, 2, len(ls)))
+                        levRand = np.zeros((nRun, len(ls)))
+                        timeRand = np.zeros((nRun, len(ls)))
+                    for i3 in range(nRun):
                         for i4 in range(len(ls)):
                             seedLocal = random.randint(0, 100000)
                             seedGlobal = random.randint(0, 100000)
@@ -270,11 +331,12 @@ for i1 in range(len(matsV)):
                 for i_f in range(len(RKW_FACTORS)):
                     nRounds = nRoundsList[i_f]
                     for s in s_values:
+                        nRun = nToRun('rkw', mat_key, rkw_tag(RKW_FACTORS[i_f]) + '_s' + str(s))
                         if rank == 0:
-                            dilRand = np.zeros((nExp, 2, len(ls)))
-                            levRand = np.zeros((nExp, len(ls)))
-                            timeRand = np.zeros((nExp, len(ls)))
-                        for i3 in range(nExp):
+                            dilRand = np.zeros((nRun, 2, len(ls)))
+                            levRand = np.zeros((nRun, len(ls)))
+                            timeRand = np.zeros((nRun, len(ls)))
+                        for i3 in range(nRun):
                             for i4 in range(len(ls)):
                                 seedLocal = random.randint(0, 100000)
                                 seedGlobal = random.randint(0, 100000)
@@ -330,11 +392,12 @@ for i1 in range(len(matsV)):
             flag = comm.bcast(flag, root=0)
             if flag:
                 for s in s_values:
+                    nRun = nToRun('bd-hrht', mat_key, 's' + str(s))
                     if rank == 0:
-                        dilRand = np.zeros((nExp, 2, len(ls)))
-                        levRand = np.zeros((nExp, len(ls)))
-                        timeRand = np.zeros((nExp, len(ls)))
-                    for i3 in range(nExp):
+                        dilRand = np.zeros((nRun, 2, len(ls)))
+                        levRand = np.zeros((nRun, len(ls)))
+                        timeRand = np.zeros((nRun, len(ls)))
+                    for i3 in range(nRun):
                         for i4 in range(len(ls)):
                             seedLocal = random.randint(0, 100000)
                             seedGlobal = random.randint(0, 100000)
@@ -390,11 +453,12 @@ for i1 in range(len(matsV)):
             flag = comm.bcast(flag, root=0)
             if flag:
                 for s in s_values:
+                    nRun = nToRun('sparseStack', mat_key, 's' + str(s))
                     if rank == 0:
-                        dilRand = np.zeros((nExp, 2, len(ls)))
-                        levRand = np.zeros((nExp, len(ls)))
-                        timeRand = np.zeros((nExp, len(ls)))
-                    for i3 in range(nExp):
+                        dilRand = np.zeros((nRun, 2, len(ls)))
+                        levRand = np.zeros((nRun, len(ls)))
+                        timeRand = np.zeros((nRun, len(ls)))
+                    for i3 in range(nRun):
                         for i4 in range(len(ls)):
                             seedLocal = random.randint(0, 100000)
                             seedGlobal = random.randint(0, 100000)
@@ -450,11 +514,12 @@ for i1 in range(len(matsV)):
                 dataHereTime = dataTime['tests']['gaussian'][mat_key][nBlocks]
             flag = comm.bcast(flag, root=0)
             if flag:
+                nRun = nToRun('gaussian', mat_key, None)
                 if rank == 0:
-                    dilRand = np.zeros((nExp, 2, len(ls)))
-                    levRand = np.zeros((nExp, len(ls)))
-                    timeRand = np.zeros((nExp, len(ls)))
-                for i3 in range(nExp):
+                    dilRand = np.zeros((nRun, 2, len(ls)))
+                    levRand = np.zeros((nRun, len(ls)))
+                    timeRand = np.zeros((nRun, len(ls)))
+                for i3 in range(nRun):
                     for i4 in range(len(ls)):
                         seedLocal = random.randint(0, 100000)
                         seedGlobal = random.randint(0, 100000)

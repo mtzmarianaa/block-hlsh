@@ -22,7 +22,7 @@ pathPlots += "Documents-MarianasMacBookPro/EPFL/Block HRHT/Figures/MNIST/bd/"
 import numpy as np
 import matplotlib.pyplot as plt
 import json
-from src.block_hlsh.utils import wesAndersonColors
+from src.block_hlsh.utils import wesAndersonColors, runFile
 from src.block_hlsh.hlsh import rkw_tag
 
 cWA = wesAndersonColors() # Wes Anderson color pallete
@@ -46,7 +46,7 @@ if maxPlot == 'auto' or minPlot == 'auto':
     minPlot = 1.0
     for i_s in range(len(ss)):
         s = ss[i_s]
-        filePathIn = "./data/Nystrom/" + inName + s + ".json"
+        filePathIn = runFile("./data/Nystrom/" + inName + s + ".json")
         with open(filePathIn, 'r') as f:
             data = json.load(f)
         f.close()
@@ -65,7 +65,7 @@ if maxPlot == 'auto' or minPlot == 'auto':
 
 for i_s in range(len(ss)):
     s = ss[i_s]
-    filePathIn = "./data/Nystrom/" + inName + s + ".json"
+    filePathIn = runFile("./data/Nystrom/" + inName + s + ".json")
     with open(filePathIn, 'r') as f:
         data = json.load(f)
     f.close()

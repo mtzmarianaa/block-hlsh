@@ -24,7 +24,7 @@ from src.block_hlsh.lsh import *
 from tests.createTestMatrices import createTestMatrices
 from mpi4py import MPI
 import json
-from src.block_hlsh.utils import lev_scoresi
+from src.block_hlsh.utils import lev_scoresi, runFile
 from src.block_hlsh.cpp_interface import c_rand_kac_cpp
 from src.block_hlsh.hlsh import RKW_FACTORS, rkw_nRounds, rkw_tag
 from random import sample
@@ -45,7 +45,7 @@ tests = [1,  2,  3,  4,  6,  7,  8, 10,
                     11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
                     36, 37, 39]
 # tests = [39]
-fName = './data/rotLevel/levScGaps_16_10.json' # Where to save the results in json format
+fName = runFile('./data/rotLevel/levScGaps_16_10.json') # Where to save the results in json format
 
 listMat = []
 listDes = []

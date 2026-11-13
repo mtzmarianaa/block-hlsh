@@ -27,7 +27,7 @@ from mpi4py import MPI
 from src.block_hlsh.hlsh import c_hrht
 from src.block_hlsh.hlsh import RKW_FACTORS, rkw_nRounds, rkw_tag
 from src.block_hlsh.cpp_interface import rkw_1d_cpp, c_hrht_cpp
-from src.block_hlsh.utils import blockPrint
+from src.block_hlsh.utils import blockPrint, runFile
 
 mainName = "SumSqrt_"
 m, n = 2**16, 90
@@ -108,7 +108,7 @@ for li in range(len(ls)):
 
 if rank == 0:
     times = times/nExp # To get the average run times
-    filePathOut = "./data/Embedding/" + outName + ".json"
+    filePathOut = runFile("./data/Embedding/" + outName + ".json")
     if os.path.isfile(filePathOut):
         with open(filePathOut, 'r') as f:
             dataEmbedding = json.load(f)

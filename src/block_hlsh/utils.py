@@ -65,6 +65,18 @@ def blockPrint():
 def enablePrint():
     sys.stdout = sys.__stdout__
 
+# Local or Merlin7 run
+def runFile(fName: str):
+    '''
+    Name of a results file for this run. If the script was called with the optional
+    argument --merlin (cluster run) returns fName with _Merlin before the extension,
+    e.g. ./data/x.json -> ./data/x_Merlin.json. Otherwise (local run) returns fName.
+    '''
+    if '--merlin' not in sys.argv[1:]:
+        return fName
+    root, ext = os.path.splitext(fName)
+    return root + '_Merlin' + ext
+
 
 def wesAndersonColors():
     '''

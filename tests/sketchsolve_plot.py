@@ -22,9 +22,11 @@ pathPlots = "/Users/mmartine/Library/Mobile Documents/com~apple~CloudDocs/Docume
 pathPlots += "Documents-MarianasMacBookPro/EPFL/Block HRHT/Figures/SketchSolve/"
 
 import numpy as np
+from math import log
 import matplotlib.pyplot as plt
 import json
-from src.block_hlsh.utils import darjeeling
+import warnings
+from src.block_hlsh.utils import darjeeling, runFile
 from src.block_hlsh.hlsh import rkw_tag, RKW_FACTORS
 
 # TeX fonts in every figure (as in injection_dilation_plot.py)
@@ -36,13 +38,13 @@ os.makedirs(pathPlots, exist_ok = True)
 
 ####### PARAMETERS
 
-# Test matrices (A and rhs) to plot, as saved by sketchsolve_test.py
-matKeys = ['A17m131072n512b-1', 'V1m131072n512b-1', 'V1m131072n512b3', 'V0m131072n512b-2']
+# Test matrices (A and rhs) to plot, as saved by sketchsolve_test.py ({m} x {n} from data['sizesA'])
+matKeyFormats = ['A17m{m}n{n}b-1', 'V1m{m}n{n}b-1', 'V1m{m}n{n}b3', 'V0m{m}n{n}b-2']
 matTitles = ['Gaussian $A$, $b = Ax_{*} + e_{6}$',
              'Mixed rows of identity A, $b = Ax_{*} + e_{6}$',
              'Mixed rows of identity A, $b = e_6$',
              'Identity and block of zeros A, $b = Ax_{*} + e_{m}$']
-ps = ['p1', 'p2', 'p4', 'p8']
+ps = ['p1', 'p2', 'p4', 'p8', 'p16', 'p32', 'p64'] # Those that were not run are skipped
 plotAbsRes = True # Residual vs l figures. True: residual norm(A @ x_sketch - b), False: ratio to the optimal residual
 pctBand = [10, 90] # Percentiles of the experiments shown as bands / error bars
 ylims = [ [5*1e-7, 1e-3], [5*1e-7, 1e-3], [1, 1e2], [5*1e-7, 1e-4] ]
@@ -58,11 +60,16 @@ hist_height = 0.8 # Height of the tallest bin, spacing between y positions is 1
 
 ####### READ DATA
 
-filePathIn = "./data/SketchSolve/sketchSolve_errs.json"
+filePathIn = runFile("./data/SketchSolve/sketchSolve_errs.json")
 with open(filePathIn, 'r') as f:
     data = json.load(f)
 
 nRes = data['sizesA'][0][1]
+matKeys = [f.format(m = data['sizesA'][0][0], n = nRes) for f in matKeyFormats]
+# Only the sketch dimensions that were run (n = 512 has 3: 512, 576, 640)
+sketchDims = [iL for iL in sketchDims if iL < len(data['k_fracs'])]
+# Sketch dimensions that were not run are NaN: medians / percentiles over them warn
+warnings.filterwarnings('ignore', message = 'All-NaN slice encountered')
 
 def lsOf(pp):
     # Sketch dimensions used in sketchsolve_test.py with pp = 'p<k>' processors
@@ -82,11 +89,14 @@ def errsRatio(errs):
 def resData(sketch, tag, mat, pp, absolute):
     # Residual ratios (nExp, len(ls)), or residuals if absolute (the ratios times the saved optimal
     # residual, the same one they were divided by). None if this sketch / matrix / p was not run
+    # Only values > 0 are plotted: -1 (sketch dimension not run, see sketchsolve_test.py) becomes NaN,
+    # so the lines of those sketches end earlier
     try:
         here = data['tests'][sketch][mat][pp]
         errs = errsRatio(here if tag is None else here[tag])
     except KeyError:
         return None
+    errs = np.where(errs > 0, errs, np.nan)
     return errs*data['res_opt'][mat] if absolute else errs
 
 
@@ -107,9 +117,9 @@ linesRes = []
 for sR in sResList[-3:]:
     shade, ls = styleS[sR]
     linesRes += [ ('bhlsh', sR, c_D[0][shade], '^', ls, '1D HRHT ' + sR),
-                  ('bd-hrht', sR, c_D[6][shade], 's', ls, 'bd HRHT ' + sR),
+                  ('bd-hrht', sR, c_D[6][shade], 's', ls, 'bd-HRHT ' + sR),
                   ('sparseStack', sR, c_D[2][shade], '+', ls, 'SparseStack ' + sR[1:]) ]
-    linesRes += [ ('rkw', rkw_tag(f) + '_' + sR, c_D[1][RKW_FACTORS.index(f)], 'd', ls, '1D HRGR $ N = ' + str(f) + '$ ' + sR)
+    linesRes += [ ('rkw', rkw_tag(f) + '_' + sR, c_D[1][RKW_FACTORS.index(f)], 'd', ls, '1D HMKW $ c = ' + str(f) + '$ ' + sR)
                   for f in data.get('rkw_factors', []) ]
 orderRes = ['bhlsh', 'bd-hrht', 'sparseStack', 'rkw']
 linesRes.sort(key = lambda line: orderRes.index(line[0]))
@@ -139,21 +149,21 @@ for pp in ps:
             ax.axhline(data['res_opt'][mat], color = 'k', linestyle = '--', linewidth = 0.75, label = '$\\|A x_{\\star} - b\\|_2$')
         ax.set_yscale('log')
         ax.set_ylim(ylims[iM])
-        ax.set_xlabel('sketch dimension $l$')
+        ax.set_xlabel('sketch dimension $\\ell$')
         ax.set_title(matTitles[iM])
         ax.grid(True, **gridKw)
     if plotAbsRes:
-        axsR[0, 0].set_ylabel('residual $\\|A \\hat{x} - b\\|_2$')
+        axsR[0, 0].set_ylabel('Residual $\\|A \\hat{x} - b\\|_2$')
     else:
-        axsR[0, 0].set_ylabel('residual ratio $\\|A \\hat{x} - b\\|_2 / \\|A x_{\\star} - b\\|_2$')
+        axsR[0, 0].set_ylabel('Residual ratio $\\|A \\hat{x} - b\\|_2 / \\|A x_{\\star} - b\\|_2$')
     # One legend entry per sketching matrix, from every axes (a sketch may be missing in some)
     handles = {}
     for ax in axsR[0]:
         for h, lab in zip(*ax.get_legend_handles_labels()):
             handles.setdefault(lab, h)
     figR.legend(handles.values(), handles.keys(), loc = 'outside right center', fontsize = 9)
-    figR.suptitle('Sketch and solve, $m \\times n = ' + str(data['sizesA'][0][0]) + ' \\times ' + str(nRes)
-                  + '$, $p = ' + pp[1:] + '$', fontsize = 16)
+    figR.suptitle('Sketch and solve, for $ 2^{' + str(int(log( data['sizesA'][0][0] )/log(2)) ) + '} \\times 2^{' + str(int(log(nRes) /log(2)))
+                  + '}$, $p = ' + pp[1:] + '$', fontsize = 16)
     figR.savefig(pathPlots + 'sketchSolve_' + ('res' if plotAbsRes else 'resRatio') + '_vs_l_' + pp + '.png',
                  dpi = 400, bbox_inches = 'tight')
 
@@ -172,7 +182,7 @@ if x_max_displays is None:
         for (sk, tg, _, _, _, _) in linesRes:
             for mat in matKeys:
                 errs = resData(sk, tg, mat, pGrid, False)
-                if errs is not None:
+                if errs is not None and not np.all(np.isnan(errs[:, iL])):
                     highs.append(np.nanpercentile(errs[:, iL], pctBand[1]))
         x_max_displays.append(1 + 1.1*(np.nanpercentile(highs, 95) - 1) if len(highs) > 0 else 2.0)
 colsTitles = ['$l = ' + str(lsGrid[i]) + '$' for i in sketchDims]
@@ -214,6 +224,8 @@ for y, (sk, tg, col, mk, ls, lab) in enumerate(linesRes):
         low, high = np.nanpercentile(errs, pctBand, axis = 0)
         for i3, iL in enumerate(sketchDims):
             ax = axs[i1, i3]
+            if np.isnan(med[iL]):
+                continue # Not run with this sketch dimension
             if med[iL] > x_max_displays[i3]:
                 offPageArrow(ax, x_max_displays[i3], y, col)
                 continue
@@ -233,7 +245,9 @@ for y, (sk, tg, col, mk, ls, lab) in enumerate(linesRes):
         if errs is None:
             continue
         for i3, iL in enumerate(sketchDims):
-            errsThisDim = errs[:, iL]
+            errsThisDim = errs[:, iL][errs[:, iL] > 0]
+            if errsThisDim.size == 0:
+                continue # Not run with this sketch dimension
             counts, binEdges = np.histogram(errsThisDim, bins = nBins, range = (1.0, x_max_displays[i3]))
             if counts.max() > 0:
                 axs2[i1, i3].stairs(y + hist_height*counts/counts.max(), binEdges, baseline = y, fill = True,

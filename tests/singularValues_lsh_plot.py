@@ -27,10 +27,10 @@ import matplotlib.pyplot as plt
 import json
 import re
 from math import sqrt
-from src.block_hlsh.utils import wesAndersonColors
+from src.block_hlsh.utils import wesAndersonColors, runFile
 from src.block_hlsh.hlsh import rkw_tag
 
-fName = './data/rotLevel/singVals_16_7.json' # Where to save the results in json format
+fName = runFile('./data/rotLevel/singVals_16_7.json') # Where to save the results in json format
 pathPlots = "/Users/mmartine/Library/Mobile Documents/com~apple~CloudDocs/Documents/"
 pathPlots += "Documents-MarianasMacBookPro/EPFL/Block HRHT/Figures/Paper_extended/"
 

@@ -27,7 +27,7 @@ pathPlots = "/Users/mmartine/Documents/Documents-MarianasMacBookPro/EPFL/Block H
 import numpy as np
 import matplotlib.pyplot as plt
 import json
-from src.block_hlsh.utils import wesAndersonColors, darjeeling
+from src.block_hlsh.utils import wesAndersonColors, darjeeling, runFile
 from src.block_hlsh.hlsh import rkw_tag
 
 # TeX fonts in every figure
@@ -45,8 +45,8 @@ ps = ['p1', 'p2', 'p4', 'p8']
 # Which exact sketching matrices to plot, with their labels and colors (gaussian has none,
 # 1D-rkw is filled in from the data below)
 tags_sketches = { 'bhlsh': ['s1', 's4'], 'bd-hrht': ['s1', 's4'], 'sparseStack': ['s1', 's4'] }
-labels_sketches = { 'bhlsh': ['1D HRHT s1', '1D HRHT s4'], 'bd-hrht': ['bd HRHT s1', 'bd HRHT s4'],
-                    'sparseStack': ['SparseStack 1', 'SparseStack 4'] }
+labels_sketches = { 'bhlsh': ['1D HRHT s1', '1D HRHT s4'], 'bd-hrht': ['bd-HRHT s1', 'bd-HRHT s4'],
+                    'sparseStack': ['SparseStack s1', 'SparseStack s4'] }
 c_D_list = { 'bhlsh': [c_D[0][1], c_D[0][2]], 
             'bd-hrht': [ c_D[6][1], c_D[6][2] ],
             'sparseStack': [c_D[2][1], c_D[2][2]],
@@ -55,9 +55,9 @@ markers_sketches = { 'bhlsh': '^', 'bd-hrht': 's', 'sparseStack': '+', 'rkw': 'd
 
 
 # Read data for injectivity-dilation, runtimes (written by injection_dilation_test.py)
-filePathInDil = "./data/ErrorRatio/injectivity_dilation_orth_dhd.json"
-filePathInTime = "./data/ErrorRatio/time_new_orth_dhd.json"
-filePathInLev = "./data/ErrorRatio/leverage_scores_orth_dhd.json"
+filePathInDil = runFile("./data/ErrorRatio/injectivity_dilation_orth_dhd.json")
+filePathInTime = runFile("./data/ErrorRatio/time_new_orth_dhd.json")
+filePathInLev = runFile("./data/ErrorRatio/leverage_scores_orth_dhd.json")
 
 with open(filePathInDil, 'r') as f:
     dataDil = json.load(f)
@@ -76,7 +76,7 @@ if 'rkw' in sketchesToConsider:
     else:
         rkwFactors = dataTime['rkw_factors']
         tags_sketches['rkw'] = [rkw_tag(f) + '_' + sv for sv in rkw_s_toPlot for f in rkwFactors]
-        labels_sketches['rkw'] = ['1D HRGR $ N = ' + str(f) + '$ ' + sv for sv in rkw_s_toPlot for f in rkwFactors]
+        labels_sketches['rkw'] = ['1D HMKW $ c = ' + str(f) + '$ ' + sv for sv in rkw_s_toPlot for f in rkwFactors]
 nSketches = len(sketchesToConsider)
 labels = [lab for sk in sketchesToConsider if sk != 'gaussian' for lab in labels_sketches[sk]] + ['Gaussian']
 labels_empty = len(labels)*['']
@@ -182,34 +182,41 @@ for pToPlot in range(len(ps)):
     plt.savefig(pathPlots + 'injDil_time_vs_' + sizeName + '_' + ps[pToPlot] + '_' + kfracName(lToPlot) + '_logy.png',
                 dpi = 400, bbox_inches = 'tight')
 
-# Plot p on x axis vs time on y axis for each sketching matrix (different line for a different sketching matrix)
+# Plot p on x axis vs time on y axis for each sketching matrix (different line for a different sketching matrix).
+# One (1, len(kfracsTimeGrid)) grid per matrix size, one panel per sketch size l = k_frac n, one legend on the left
 
-lToPlot = -1
 ps_n = [int(p[1:]) for p in ps]
+kfracsTimeGrid = [1.5, 2, 4] # k_frac of the sketch sizes l = k_frac n of the panels (must be in dataTime['k_fracs'])
+iLsTimeGrid = [dataTime['k_fracs'].index(kf) for kf in kfracsTimeGrid]
 
 for i2 in range(nSizes):
-    plt.figure(figsize = (9, 5)) # Wide enough for the legend outside the axes
-    for i0 in range(nSketches):
-        sketch = sketchesToConsider[i0]
-        for i1, tg in enumerate(tagsOf(i0)):
-            col, lab, mk = styleOf(i0, i1)
-            dataPlot = [ dT[sketch][tg][i2][i3][:, lToPlot] for i3 in range(len(ps)) ]
-            medianSketch = np.array([ np.median(d) for d in dataPlot ])
-            p10Sketch = np.array([ np.percentile(d, 10) for d in dataPlot ])
-            p90Sketch = np.array([ np.percentile(d, 90) for d in dataPlot ])
-            plt.plot( ps_n, medianSketch, color = col, marker = mk, markersize = 7, label = lab )
-            plt.fill_between( ps_n, p10Sketch, p90Sketch, color = col, alpha = 0.2, linewidth = 0)
-    plt.legend(loc = "center left", bbox_to_anchor = (1.02, 0.5), fontsize = 9)
-    plt.xlabel('$p$')
-    plt.ylabel('sketching time (s)')
-    plt.title('Run time of sketching a ' + sizeStr(sizesV[i2]) + ' matrix, ' + lStr(lToPlot))
-    plt.grid(True, **gridKw)
-    plt.savefig(pathPlots + 'injDil_time_vs_p_m' + str(sizesV[i2][0]) + '_n' + str(sizesV[i2][1]) + '_'
-                + kfracName(lToPlot) + '.png', dpi = 400, bbox_inches = 'tight')
-    # Same figure with the run times in log scale
-    plt.yscale('log')
-    plt.savefig(pathPlots + 'injDil_time_vs_p_m' + str(sizesV[i2][0]) + '_n' + str(sizesV[i2][1]) + '_'
-                + kfracName(lToPlot) + '_logy.png', dpi = 400, bbox_inches = 'tight')
+    fig, axs = plt.subplots(1, len(iLsTimeGrid), squeeze = False, sharey = True, layout = 'constrained',
+                            figsize = (5*len(iLsTimeGrid), 4.5))
+    for iP, iL in enumerate(iLsTimeGrid):
+        ax = axs[0, iP]
+        for i0 in range(nSketches):
+            sketch = sketchesToConsider[i0]
+            for i1, tg in enumerate(tagsOf(i0)):
+                col, lab, mk = styleOf(i0, i1)
+                dataPlot = [ dT[sketch][tg][i2][i3][:, iL] for i3 in range(len(ps)) ]
+                medianSketch = np.array([ np.median(d) for d in dataPlot ])
+                p10Sketch = np.array([ np.percentile(d, 10) for d in dataPlot ])
+                p90Sketch = np.array([ np.percentile(d, 90) for d in dataPlot ])
+                ax.plot( ps_n, medianSketch, color = col, marker = mk, markersize = 7, label = lab )
+                ax.fill_between( ps_n, p10Sketch, p90Sketch, color = col, alpha = 0.2, linewidth = 0)
+        ax.set_xscale('log', base = 2)
+        ax.set_xticks(ps_n, [str(p) for p in ps_n])
+        ax.set_yscale('log')
+        ax.set_xlabel('$p$')
+        ax.set_title(lStr(iL))
+        ax.grid(True, **gridKw)
+    axs[0, 0].set_ylabel('sketching time (s)')
+    handles, labs = axs[0, 0].get_legend_handles_labels()
+    fig.legend(handles, labs, loc = 'outside right center', ncol = 1, fontsize = 9)
+    fig.suptitle('Run time of sketching a ' + sizeStr(sizesV[i2]) + ' matrix', fontsize = 16)
+    fig.savefig(pathPlots + 'injDil_time_vs_p_m' + str(sizesV[i2][0]) + '_n' + str(sizesV[i2][1]) + '_grid_logy.png',
+                dpi = 400, bbox_inches = 'tight')
+    plt.close(fig)
 
 
 ##########################################################################

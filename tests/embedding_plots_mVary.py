@@ -17,7 +17,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 import json
 from src.block_hlsh.hlsh import rkw_tag
-from src.block_hlsh.utils import colorFader, colorFader3
+from src.block_hlsh.utils import colorFader, colorFader3, runFile
 from math import sqrt
 from numpy.linalg import norm
 
@@ -48,7 +48,7 @@ for mi in range(len(ms)):
     ylog = True
 
     # Read data
-    filePathIn = "./data/Embedding/" + inName + ".json"
+    filePathIn = runFile("./data/Embedding/" + inName + ".json")
     with open(filePathIn, 'r') as f:
         dataEmbedding = json.load(f)
     f.close()

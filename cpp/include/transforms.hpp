@@ -15,7 +15,7 @@
 // Mixing family applied to the rows of A by the rotation utilities
 // apply_mixing / rotation_rounds (not used by the sketching pipeline):
 //   Givens   -> randGivens   : D1, then n_rounds rounds of (Givens + row-mix)
-//   Kac      -> randKac      : n_rounds single-pair Kac rotations, no D1
+//   Kac      -> randKac      : n_rounds single-pair rotations/reflections, no D1
 //   SignFlip -> randSignFlip : D1 only
 enum class Mixing { Givens, Kac, SignFlip };
 
@@ -34,14 +34,15 @@ void mix_rows(double* A, int m, int n, uint64_t seed);
 // randHadamard(), and the D / D~ steps of randHadamardDHD().
 void rand_sign_flip(double* A, int m, int n, uint64_t seed) noexcept;
 
-// One step of the Kac walk: draw two distinct rows uniformly at random and
-// rotate that pair by a uniform angle in [0, 2π).
-// Mirrors one iteration of Python's kac_apply().
-void kac_step(double* A, int m, int n, uint64_t seed) noexcept;
+// One step of the Givens rotation/reflection walk: draw two distinct rows
+// uniformly at random and apply to that pair, with equal probability, either
+// a rotation or a reflection by a uniform angle in [0, 2π).
+// Mirrors one iteration of Python's givens_refrot_apply().
+void givens_refrot_step(double* A, int m, int n, uint64_t seed) noexcept;
 
 // The rotation rounds of `mixing`, WITHOUT the leading Rademacher D1:
 //   Givens   -> n_rounds rounds of (rand_givens + mix_rows)
-//   Kac      -> n_rounds kac_step calls
+//   Kac      -> n_rounds givens_refrot_step calls
 //   SignFlip -> nothing (randSignFlip carries no rotations)
 // Exposed separately from apply_mixing so a caller can apply rotations to a
 // matrix whose D1 has already been applied (or is applied elsewhere).
@@ -77,9 +78,10 @@ void rand_hadamard_dhd(double* A, int m, int n, uint64_t seed);
 
 // Apply the randomized Kac walk block in-place to A (m x n):
 //
-//   A <- K * A,   K = product of n_rounds single-pair Kac rotations
+//   A <- K * A,   K = product of n_rounds single-pair rotations/reflections
 //
-// Round k is a kac_step reseeded at seed + 1000k (no D1).  K is orthogonal.
+// Round k is a givens_refrot_step reseeded at seed + 1000k (no D1).
+// K is orthogonal.
 // This is the block used by c_rand_kac / rkw_1d.
 // Mirrors Python's randKac().
 void rand_kac(double* A, int m, int n, uint64_t seed, int n_rounds);
